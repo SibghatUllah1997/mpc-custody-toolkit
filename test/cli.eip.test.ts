@@ -6,6 +6,7 @@ import {
   runHashTyped,
   runSigningPrompt,
 } from '../src/cli';
+import { publicKeyToP2wpkh } from '../src/btc';
 import { generateKeyPair } from '../src/crypto/secp256k1';
 import { hashPersonalMessageText, publicKeyToAddress, typedDataDigestHex, type TypedData } from '../src/eip';
 import { InputError } from '../src/errors';
@@ -93,7 +94,19 @@ describe('CLI address', () => {
     expect(out.publicKey).toBe(publicKey);
     expect(out.address).toBe(publicKeyToAddress(publicKey));
     expect(out.address.startsWith('0x')).toBe(true);
+    expect(out.bitcoin).toBe(publicKeyToP2wpkh(publicKey));
+    expect(out.network).toBe('mainnet');
     expectCode(() => runAddress('aa'), 'invalid-length', /expected 33 bytes/);
+  });
+
+  it('can print a testnet P2WPKH address instead of the EIP-55 address', () => {
+    const pair = generateKeyPair();
+    const publicKey = bytesToHex(pair.publicKey);
+    const out = runAddress(publicKey, { chain: 'bitcoin', network: 'testnet' });
+    expect(out.address).toBe(publicKeyToP2wpkh(publicKey, 'testnet'));
+    expect(out.address.startsWith('tb1q')).toBe(true);
+    expect(out.bitcoin).toBe(out.address);
+    expect(out.network).toBe('testnet');
   });
 });
 

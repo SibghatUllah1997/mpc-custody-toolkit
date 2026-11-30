@@ -44,6 +44,7 @@ import {
   publicKeyToAddress,
   type TypedData,
 } from './eip/index.js';
+import { publicKeyToP2wpkh, type BitcoinNetwork } from './btc/index.js';
 import {
   describeDigestSigning,
   describePersonalSigning,
@@ -478,9 +479,38 @@ export function runSigningPrompt(input: {
   return { title: prompt.title, text: prompt.text, digestHex: prompt.digestHex };
 }
 
-export function runAddress(publicKeyHex: string): { publicKey: string; address: string } {
-  const address = publicKeyToAddress(publicKeyHex);
-  return { publicKey: normalizeHex(publicKeyHex), address };
+export type AddressCommandOptions = {
+  /** `ethereum` (default) keeps `address` as EIP-55; `bitcoin` uses P2WPKH. */
+  chain?: 'ethereum' | 'bitcoin';
+  /** Bitcoin network for the P2WPKH address. Defaults to mainnet. */
+  network?: BitcoinNetwork;
+};
+
+export type AddressCommandResult = {
+  publicKey: string;
+  address: string;
+  bitcoin: string;
+  network: BitcoinNetwork;
+};
+
+function parseBitcoinNetwork(raw: string | undefined): BitcoinNetwork {
+  if (raw === undefined || raw === 'mainnet') return 'mainnet';
+  if (raw === 'testnet') return 'testnet';
+  throw new InputError('invalid-range', '--network must be mainnet or testnet', 'network');
+}
+
+function parseAddressChain(raw: string | undefined): 'ethereum' | 'bitcoin' {
+  if (raw === undefined || raw === 'ethereum' || raw === 'eth') return 'ethereum';
+  if (raw === 'bitcoin' || raw === 'btc') return 'bitcoin';
+  throw new InputError('invalid-range', '--chain must be ethereum or bitcoin', 'chain');
+}
+
+export function runAddress(publicKeyHex: string, opts: AddressCommandOptions = {}): AddressCommandResult {
+  const network = opts.network ?? 'mainnet';
+  const eth = publicKeyToAddress(publicKeyHex);
+  const bitcoin = publicKeyToP2wpkh(publicKeyHex, network);
+  const address = opts.chain === 'bitcoin' ? bitcoin : eth;
+  return { publicKey: normalizeHex(publicKeyHex), address, bitcoin, network };
 }
 
 /** Watch-only listing: xpub in, EIP-55 addresses out, no secret. */
@@ -1525,7 +1555,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit hash-message --text <message> [--json]');
   console.error('  mpc-toolkit hash-message --hex <hex> [--json]');
   console.error('  mpc-toolkit hash-typed --typed \'<json>\' [--json]');
-  console.error('  mpc-toolkit address --pubkey <hex> [--json]');
+  console.error('  mpc-toolkit address --pubkey <hex> [--chain ethereum|bitcoin] [--network mainnet|testnet] [--json]');
   console.error('  mpc-toolkit addresses --xpub <xpub> [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
   console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex>] [--yes] [--json]');
@@ -1723,7 +1753,9 @@ async function main() {
       aliases: ['public-key', 'publicKey'],
       message: 'address requires --pubkey <hex>',
     });
-    console.log(emitCliResult(runAddress(publicKeyHex), args));
+    const chain = parseAddressChain(optionalFlagString(args, 'chain'));
+    const network = parseBitcoinNetwork(optionalFlagString(args, 'network'));
+    console.log(emitCliResult(runAddress(publicKeyHex, { chain, network }), args));
     return;
   }
 
