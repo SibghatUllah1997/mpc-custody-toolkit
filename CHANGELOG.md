@@ -1,3 +1,8 @@
+## 2026-11-30
+
+- Compressed secp256k1 public keys encode to Bitcoin P2WPKH bech32 addresses (`address --pubkey --chain bitcoin`, optional `--network testnet`). Signing prompts show that `bc1q` address next to the EIP-55 one.
+- Roadmap item for Bitcoin P2WPKH addresses is marked done.
+
 ## 2026-11-27
 
 - Air-gap requests can bind to a policy snapshot digest (`airgap-request --policy-snapshot` or `--policy-digest`). `airgap-sign` refuses a different snapshot, even if that file is still validly signed.
