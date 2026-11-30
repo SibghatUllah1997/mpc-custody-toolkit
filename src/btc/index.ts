@@ -1,0 +1,9 @@
+export {
+  BITCOIN_HRP,
+  P2WPKH_PROGRAM_BYTES,
+  P2WPKH_WITNESS_VERSION,
+  encodeP2wpkh,
+  hash160,
+  publicKeyToP2wpkh,
+  type BitcoinNetwork,
+} from './address.js';
