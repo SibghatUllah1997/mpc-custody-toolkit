@@ -6,6 +6,7 @@ export * as Ecdsa from './crypto/ecdsa.js';
 export * as Airgap from './airgap/index.js';
 export * as Time from './time/index.js';
 export * as Eip from './eip/index.js';
+export * as Btc from './btc/index.js';
 export * as Shamir from './sss/shamir.js';
 export * as Vss from './sss/feldman.js';
 export * as Foundation from './foundation/index.js';

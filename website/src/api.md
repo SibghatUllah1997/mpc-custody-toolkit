@@ -11,6 +11,7 @@ Everything below is reachable from the package root, e.g.
 | [Airgap](#airgap) | 41 |
 | [Audit](#audit) | 27 |
 | [Bench](#bench) | 15 |
+| [Btc](#btc) | 7 |
 | [Docs](#docs) | 21 |
 | [Doctor](#doctor) | 10 |
 | [Ecdsa](#ecdsa) | 5 |
@@ -156,6 +157,18 @@ Everything below is reachable from the package root, e.g.
 | `ShamirBenchOptions` | type | `{ iterations?: number; warmup?: number; threshold?: number; total?: number; }` |  |
 | `summarize` | function | `(samplesNs: (number \| bigint)[]): TimingStats` |  |
 | `TimingStats` | type | `{ samples: number; minNs: number; maxNs: number; meanNs: number; medianNs: number; }` |  |
+
+## Btc
+
+| Name | Kind | Signature | Summary |
+| --- | --- | --- | --- |
+| `BITCOIN_HRP` | const | `Readonly<Record<BitcoinNetwork, 'bc' \| 'tb'>>` | Bech32 human-readable parts for the supported networks. |
+| `BitcoinNetwork` | type | `'mainnet' \| 'testnet'` | Bitcoin networks this encoder can name. |
+| `encodeP2wpkh` | function | `(program: Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Encode a 20-byte witness program as a version-0 P2WPKH bech32 address (`bc1q...` on mainnet, `tb1q...` on testnet). |
+| `hash160` | function | `(data: Uint8Array<ArrayBufferLike>): Uint8Array<ArrayBufferLike>` | HASH160: RIPEMD-160(SHA-256(data)). |
+| `P2WPKH_PROGRAM_BYTES` | const | `20` | HASH160 (RIPEMD-160 of SHA-256) length used by P2WPKH witness programs. |
+| `P2WPKH_WITNESS_VERSION` | const | `0` | Witness version 0, as used by P2WPKH and P2WSH. |
+| `publicKeyToP2wpkh` | function | `(publicKey: string \| Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Native segwit (P2WPKH) address of a compressed secp256k1 public key: HASH160 of the compressed key, then bech32 witness version 0. |
 
 ## Docs
 
