@@ -67,3 +67,11 @@ Version 1 snapshots (no `digest`) still load and are upgraded in memory; the nex
 Carry the snapshot to the offline machine and pass it to `airgap-sign --policy-snapshot --policy-pubkey`. The signer sees the policy id, the signature is checked, and a transaction request is also checked against the snapshot's spend cap and destination lists (`evaluateSpendLimits`). Approvals are not replayed on the offline side.
 
 `airgap-request --policy-snapshot` (or `--policy-digest`) binds the request to that snapshot's digest. `airgap-sign` then refuses a different, even validly signed, snapshot.
+
+## Replacing a policy file
+
+A leftover policy file can be overwritten by anyone who can write the disk. `policy-replace` will not do that until a k-of-n receipt set has been collected for that exact edit.
+
+`policy-replace-request` writes a `policy-replace` file bound to the SHA-256 of both the current and the proposed policy. Approvers add compact ECDSA receipts with `policy-replace-receipt` (the same `id:pubkey` list shape as the approval queue, under a separate domain so a transfer receipt cannot be reused). `policy-replace --current --next --request` overwrites the current file only when the threshold is met and both files still match those digests. An optional `--ttl` / `--expires` refuses leftover requests after the deadline.
+
+Default `--threshold` is the current policy's threshold. Receipts are stored on the request file itself.
