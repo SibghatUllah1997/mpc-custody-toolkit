@@ -99,3 +99,25 @@ export {
   signPolicySnapshot,
   verifyPolicySnapshot,
 } from './snapshot.js';
+
+export type { PolicyReplaceDraft, PolicyReplaceRequest, PolicyReplaceRequestData, PolicyReplaceStatus } from './replace.js';
+export {
+  POLICY_REPLACE_CHECKSUM_HEX_LENGTH,
+  POLICY_REPLACE_DOMAIN,
+  POLICY_REPLACE_SCHEMA,
+  POLICY_REPLACE_TYPE,
+  POLICY_REPLACE_VERSION,
+  addPolicyReplaceReceipt,
+  buildPolicyReplaceRequest,
+  computePolicyReplaceChecksumHex,
+  decodePolicyReplaceRequest,
+  encodePolicyReplaceRequest,
+  inspectPolicyReplace,
+  issuePolicyReplaceReceipt,
+  newPolicyReplaceId,
+  policyBodyDigest,
+  policyReplaceReceiptDigest,
+  replacePolicy,
+  verifyPolicyReplaceReceipt,
+} from './replace.js';
+
