@@ -1,3 +1,9 @@
+## 2026-12-01
+
+- `policy-replace-request` binds a proposed policy file to the SHA-256 of both the current and the next policy. Approvers add compact ECDSA receipts with `policy-replace-receipt`.
+- `policy-replace` overwrites the current file only when the k-of-n threshold is met and both files still match those digests. Transfer receipts cannot be reused.
+- Roadmap item for policy-replace receipts is marked done.
+
 ## 2026-11-30
 
 - Compressed secp256k1 public keys encode to Bitcoin P2WPKH bech32 addresses (`address --pubkey --chain bitcoin`, optional `--network testnet`). Signing prompts show that `bc1q` address next to the EIP-55 one.

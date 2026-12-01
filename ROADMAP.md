@@ -74,4 +74,4 @@ Focus: rolling spend caps so a vault cannot drip its budget out one allowed tran
 53. [x] Publish Feldman VSS commitments with a split so a single share can be checked without combining. (2026‑11‑26)
 54. [x] Bind air-gap signing requests to a policy snapshot digest so a swapped snapshot is refused. (2026‑11‑27)
 55. [x] Encode Bitcoin P2WPKH (bech32) addresses from compressed public keys for signing prompts. (2026‑11‑30)
-56. [ ] Require a k-of-n receipt set before a policy file can be replaced.
+56. [x] Require a k-of-n receipt set before a policy file can be replaced.
