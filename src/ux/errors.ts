@@ -103,6 +103,30 @@ const HINTS: Array<{ test: RegExp; hint: string }> = [
     hint: 'Use the public key of the key that ran policy-export.',
   },
   {
+    test: /policy-replace-request requires --current/,
+    hint: 'Pass --current with the policy file that is already in use.',
+  },
+  {
+    test: /policy-replace-request requires --next/,
+    hint: 'Pass --next with the proposed policy JSON.',
+  },
+  {
+    test: /policy-replace-request requires --approvers/,
+    hint: 'Pass --approvers as id:pubkey pairs, the same shape as queue-create.',
+  },
+  {
+    test: /cannot replace policy: need .* more receipt/,
+    hint: 'Collect more policy-replace-receipt signatures until the threshold is met.',
+  },
+  {
+    test: /current policy does not match the replace request digest/,
+    hint: 'The file at --current changed after the request was created. Start a new request.',
+  },
+  {
+    test: /next policy does not match the replace request digest/,
+    hint: 'The file at --next changed after the request was created. Start a new request.',
+  },
+  {
     test: /needs the request to name an asset/,
     hint: 'Create the request with --asset so the offline check can pick a spend limit.',
   },

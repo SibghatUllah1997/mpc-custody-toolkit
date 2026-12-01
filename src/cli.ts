@@ -83,15 +83,24 @@ import {
   type QueueStatus,
 } from './queue/index.js';
 import {
+  addPolicyReplaceReceipt,
   appendSpendEvent,
+  buildPolicyReplaceRequest,
+  decodePolicyReplaceRequest,
   decodePolicySnapshot,
+  encodePolicyReplaceRequest,
   encodePolicySnapshot,
   evaluateSpendLimits,
   freezePolicy,
+  inspectPolicyReplace,
+  issuePolicyReplaceReceipt,
   readSpendLog,
+  replacePolicy,
   signPolicySnapshot,
   spendActivityFromLog,
   type Policy,
+  type PolicyReplaceRequest,
+  type PolicyReplaceStatus,
   type PolicySnapshot,
 } from './policy/index.js';
 import { InputError } from './errors/input.js';
@@ -1338,6 +1347,140 @@ export async function runPolicyVerify(
   };
 }
 
+export type PolicyReplaceRequestArgs = {
+  current: string;
+  next: string;
+  approvers: string;
+  out: string;
+  threshold?: number;
+  ttl?: string;
+  expiresAt?: string;
+};
+
+export function parsePolicyReplaceRequestArgs(args: ParsedArgs): PolicyReplaceRequestArgs {
+  const parsed: PolicyReplaceRequestArgs = {
+    current: requireFlagString(args, 'current', { message: 'policy-replace-request requires --current <file>' }),
+    next: requireFlagString(args, 'next', { message: 'policy-replace-request requires --next <file>' }),
+    approvers: requireFlagString(args, 'approvers', {
+      message: 'policy-replace-request requires --approvers id:pubkey,...',
+    }),
+    out: requireFlagString(args, 'out', { message: 'policy-replace-request requires --out <file>' }),
+  };
+  const threshold = optionalFlagInt(args, 'threshold', ['t']);
+  if (threshold !== undefined) parsed.threshold = threshold;
+  const ttl = optionalFlagString(args, 'ttl');
+  const expiresAt = optionalFlagString(args, 'expires', ['expires-at', 'expiresAt']);
+  if (ttl !== undefined && expiresAt !== undefined) {
+    throw new InputError('invalid-type', 'pass only one of --ttl or --expires', 'ttl');
+  }
+  if (ttl !== undefined) parsed.ttl = ttl;
+  if (expiresAt !== undefined) parsed.expiresAt = expiresAt;
+  return parsed;
+}
+
+export type PolicyReplaceReceiptArgs = {
+  request: string;
+  signer: string;
+  keyFile: string;
+};
+
+export function parsePolicyReplaceReceiptArgs(args: ParsedArgs): PolicyReplaceReceiptArgs {
+  for (const name of ['key', 'private-key', 'privateKey', 'secret']) {
+    if (args[name] !== undefined) {
+      throw new InputError(
+        'invalid-type',
+        'private keys are not accepted on the command line; use --key-file <path>',
+        name
+      );
+    }
+  }
+  return {
+    request: requireFlagString(args, 'request', { message: 'policy-replace-receipt requires --request <file>' }),
+    signer: requireFlagString(args, 'signer', { message: 'policy-replace-receipt requires --signer <id>' }),
+    keyFile: requireFlagString(args, 'key-file', { message: 'policy-replace-receipt requires --key-file <path>' }),
+  };
+}
+
+export type PolicyReplaceArgs = {
+  current: string;
+  next: string;
+  request: string;
+  out?: string;
+};
+
+export function parsePolicyReplaceArgs(args: ParsedArgs): PolicyReplaceArgs {
+  const parsed: PolicyReplaceArgs = {
+    current: requireFlagString(args, 'current', { message: 'policy-replace requires --current <file>' }),
+    next: requireFlagString(args, 'next', { message: 'policy-replace requires --next <file>' }),
+    request: requireFlagString(args, 'request', { message: 'policy-replace requires --request <file>' }),
+  };
+  const out = optionalFlagString(args, 'out');
+  if (out !== undefined) parsed.out = out;
+  return parsed;
+}
+
+export async function runPolicyReplaceRequest(
+  parsed: PolicyReplaceRequestArgs,
+  clock?: { now?: Date }
+): Promise<PolicyReplaceRequest> {
+  const now = clock?.now ?? new Date();
+  const current = loadPolicyJson(await readFile(parsed.current, 'utf8'));
+  const next = loadPolicyJson(await readFile(parsed.next, 'utf8'));
+  const approvers = parseApproverList(parsed.approvers);
+  const threshold = parsed.threshold ?? current.threshold;
+  let expiresAt = parsed.expiresAt;
+  if (parsed.ttl !== undefined) expiresAt = deadlineFromTtl(parsed.ttl, now);
+  if (expiresAt !== undefined) assertNotExpired(expiresAt, now);
+  const request = buildPolicyReplaceRequest({
+    current,
+    next,
+    approvers,
+    threshold,
+    expiresAt,
+    createdAt: formatUtcTimestamp(now),
+  });
+  await writeFile(parsed.out, encodePolicyReplaceRequest(request) + '\n', { encoding: 'utf8', flag: 'wx' });
+  return request;
+}
+
+export async function runPolicyReplaceReceipt(
+  parsed: PolicyReplaceReceiptArgs,
+  clock?: { now?: Date }
+): Promise<{ request: PolicyReplaceRequest; status: PolicyReplaceStatus }> {
+  const now = clock?.now ?? new Date();
+  const request = decodePolicyReplaceRequest(await readFile(parsed.request, 'utf8'));
+  const privateKey = hexToBytes(readSecretLine(await readFile(parsed.keyFile, 'utf8')).trim(), 32);
+  try {
+    const receipt = issuePolicyReplaceReceipt(request, parsed.signer, privateKey, now);
+    const next = addPolicyReplaceReceipt(request, receipt, now);
+    await writeFile(parsed.request, encodePolicyReplaceRequest(next) + '\n', { encoding: 'utf8' });
+    return { request: next, status: inspectPolicyReplace(next, now) };
+  } finally {
+    privateKey.fill(0);
+  }
+}
+
+export async function runPolicyReplace(
+  parsed: PolicyReplaceArgs,
+  clock?: { now?: Date }
+): Promise<{ ok: true; path: string; policyId: string; receiptCount: number; threshold: number }> {
+  const now = clock?.now ?? new Date();
+  const current = loadPolicyJson(await readFile(parsed.current, 'utf8'));
+  const next = loadPolicyJson(await readFile(parsed.next, 'utf8'));
+  const request = decodePolicyReplaceRequest(await readFile(parsed.request, 'utf8'));
+  const replaced = replacePolicy(current, next, request, now);
+  const dest = parsed.out ?? parsed.current;
+  await writeFile(dest, JSON.stringify(replaced, null, 2) + '\n', { encoding: 'utf8' });
+  const status = inspectPolicyReplace(request, now);
+  return {
+    ok: true,
+    path: dest,
+    policyId: replaced.id,
+    receiptCount: status.receiptCount,
+    threshold: status.threshold,
+  };
+}
+
 export type SplitArgs = {
   threshold: number;
   total: number;
@@ -1565,6 +1708,9 @@ function printUsage(): void {
   console.error('  mpc-toolkit queue-status --file <queue.json> [--id <hex>] [--json]');
   console.error('  mpc-toolkit policy-export --policy <policy.json> --key-file <path> --out <snapshot.json> [--ttl 1h | --expires <utc>] [--json]');
   console.error('  mpc-toolkit policy-verify --snapshot <snapshot.json> --pubkey <hex> [--json]');
+  console.error('  mpc-toolkit policy-replace-request --current <policy.json> --next <policy.json> --approvers id:pubkey,... --out <request.json> [--threshold <k>] [--ttl 1h | --expires <utc>] [--json]');
+  console.error('  mpc-toolkit policy-replace-receipt --request <request.json> --signer <id> --key-file <path> [--json]');
+  console.error('  mpc-toolkit policy-replace --current <policy.json> --next <policy.json> --request <request.json> [--out <policy.json>] [--json]');
   console.error('  mpc-toolkit bench [--iterations <n>] [--threshold <t>] [--total <n>] [--warmup <n>] [--json]');
   console.error('  mpc-toolkit check [--threshold <t>] [--total <n>] [--json]');
   console.error('  mpc-toolkit version [--json]');
@@ -1919,6 +2065,29 @@ async function main() {
   if (cmd === 'policy-verify') {
     const out = await runPolicyVerify(parsePolicyVerifyArgs(args));
     log.info(`policy snapshot ${out.policyId} verified`);
+    console.log(emitCliResult(out, args));
+    return;
+  }
+
+  if (cmd === 'policy-replace-request') {
+    const request = await runPolicyReplaceRequest(parsePolicyReplaceRequestArgs(args));
+    const status = inspectPolicyReplace(request);
+    log.info(`wrote policy-replace ${request.data.id}; need ${status.needed} receipt(s)`);
+    console.log(emitCliResult({ ok: true, path: args['out'], request, status }, args));
+    return;
+  }
+
+  if (cmd === 'policy-replace-receipt') {
+    const parsed = parsePolicyReplaceReceiptArgs(args);
+    const out = await runPolicyReplaceReceipt(parsed);
+    log.info(`receipt from ${parsed.signer} on ${out.request.data.id}; ${out.status.receiptCount}/${out.status.threshold} ready=${out.status.ready}`);
+    console.log(emitCliResult(out, args));
+    return;
+  }
+
+  if (cmd === 'policy-replace') {
+    const out = await runPolicyReplace(parsePolicyReplaceArgs(args));
+    log.info(`replaced policy ${out.policyId} in ${out.path}`);
     console.log(emitCliResult(out, args));
     return;
   }
