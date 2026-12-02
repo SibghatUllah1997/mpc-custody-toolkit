@@ -22,7 +22,7 @@ Everything below is reachable from the package root, e.g.
 | [Hd](#hd) | 19 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
-| [Policy](#policy) | 108 |
+| [Policy](#policy) | 115 |
 | [PreSign](#presign) | 9 |
 | [Prompt](#prompt) | 9 |
 | [Queue](#queue) | 39 |
@@ -368,12 +368,15 @@ Everything below is reachable from the package root, e.g.
 | `decodeStore` | function | `(json: string): MemoryPolicyStore` | Rebuild a store from a v1 or v2 snapshot. |
 | `DenialCode` | type | `'unknown-signer' \| 'duplicate-approval' \| 'insufficient-approvals' \| 'limit-exceeded' \| 'no-matching-limit' \| 'invalid-request' \| 'destination-required' \| 'des…` |  |
 | `DenialReason` | type | `{ code: DenialCode; message: string; }` |  |
+| `describePolicyChange` | function | `(change: PolicyChange): string` | One readable line per change, in the order `diffPolicies` returns them. |
+| `diffPolicies` | function | `(current: Policy, next: Policy): PolicyDiff` | List every change from `current` to `next`. |
 | `encodePolicyReplaceRequest` | function | `(request: PolicyReplaceRequest): string` |  |
 | `encodePolicySnapshot` | function | `(snapshot: PolicySnapshot): string` |  |
 | `encodeSpendEvent` | function | `(draft: SpendLogDraft): string` | Compact JSONL line, no trailing newline. |
 | `encodeStore` | function | `(store: MemoryPolicyStore): string` |  |
 | `evaluatePolicy` | function | `(policy: Policy, request: SignRequest, activity?: ApprovalActivity \| undefined, spend?: SpendActivity \| undefined): PolicyDecision` | Decide whether `request` may proceed under `policy`. |
 | `evaluateSpendLimits` | function | `(policy: Policy, request: SpendRequest, spend?: SpendActivity \| undefined): PolicyDecision` | Check only the matched spend cap and destination lists. |
+| `formatPolicyDiff` | function | `(diff: PolicyDiff): string` | Render a whole diff as text; an identical pair says so in one line. |
 | `freezeDestinationList` | function | `(list: unknown, label: string): string[]` | Normalize a destination list: unique, canonical hex, capped length. |
 | `freezePolicy` | function | `(policy: Policy): Policy` | Return a frozen deep copy after validation so callers cannot mutate stored policy. |
 | `freezeSignerRateLimit` | function | `(limit: SignerRateLimit): SignerRateLimit` | Frozen copy with only the known fields. |
@@ -385,6 +388,7 @@ Everything below is reachable from the package root, e.g.
 | `isPolicyId` | function | `(value: unknown): value is string` |  |
 | `isSignerId` | function | `(value: unknown): value is string` |  |
 | `issuePolicyReplaceReceipt` | function | `(request: PolicyReplaceRequest, signerId: string, privateKey: Uint8Array<ArrayBufferLike>, now?: Date \| undefined): ApproverReceipt` |  |
+| `LimitField` | type | `'maxValue' \| 'allowTo' \| 'denyTo' \| 'windowSeconds' \| 'maxWindowValue'` |  |
 | `limitHasSpendWindow` | function | `(limit: SpendLimit): boolean` | True when the limit sets a rolling window (both fields present). |
 | `matchingLimit` | function | `(policy: Policy, asset: string): SpendLimit \| undefined` | Pick the first exact asset match, otherwise the "*" catch-all. |
 | `MAX_ACTIVITY_EVENTS` | const | `10000` | Cap on history events passed to one evaluation. |
@@ -420,7 +424,9 @@ Everything below is reachable from the package root, e.g.
 | `POLICY_STORE_TYPE` | const | `'policy-store'` |  |
 | `POLICY_STORE_VERSION` | const | `2` | Version written by `encodeStore`. |
 | `policyBodyDigest` | function | `(policy: Policy): string` | SHA-256 of the frozen, canonical policy body. |
+| `PolicyChange` | type | `{ kind: 'name'; from: string; to: string; } \| { kind: 'threshold'; from: number; to: number; } \| { kind: 'signer-added'; signerId: string; } \| { kind: 'signer-…` |  |
 | `PolicyDecision` | type | `{ allowed: boolean; reasons: DenialReason[]; matchedLimit?: SpendLimit; approvalCount: number; }` |  |
+| `PolicyDiff` | type | `{ same: boolean; idChanged: boolean; fromId: string; toId: string; changes: PolicyChange[]; }` |  |
 | `PolicyId` | type | `string` | Policy id: lowercase letter, then letters, digits, or hyphens (max 64). |
 | `PolicyReplaceDraft` | type | `{ current: Policy; next: Policy; approvers: Array<{ id: string; publicKey: string \| Uint8Array; }>; threshold: number; id?: string; createdAt?: string; expires…` |  |
 | `policyReplaceReceiptDigest` | function | `(input: { requestId: string; signerId: string; currentDigest: string; nextDigest: string; }): Uint8Array<ArrayBufferLike>` | Domain-separated hash of one receipt. |
@@ -436,6 +442,7 @@ Everything below is reachable from the package root, e.g.
 | `readSpendLog` | function | `(path: string): Promise<SpendLogRecord[]>` | Read every sealed record. |
 | `replacePolicy` | function | `(current: Policy, next: Policy, request: PolicyReplaceRequest, now?: Date \| undefined): Policy` | Return the next policy when the request is ready and both files still match the digests the receipts were issued for. |
 | `Signer` | type | `{ id: string; label?: string; }` |  |
+| `SignerLimitField` | type | `'cooldownSeconds' \| 'maxApprovals' \| 'windowSeconds'` |  |
 | `SignerRateLimit` | type | `{ cooldownSeconds?: number; maxApprovals?: number; windowSeconds?: number; }` | How often any one signer may approve. |
 | `signPolicySnapshot` | function | `(input: PolicySnapshotInput): PolicySnapshot` | Sign a frozen copy of `policy`. |
 | `SignRequest` | type | `{ asset: string; value: string; approvals: string[]; to?: string; }` |  |

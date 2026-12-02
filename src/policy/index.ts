@@ -76,6 +76,15 @@ export {
   type SpendLogRecord,
 } from './spendlog.js';
 export { evaluatePolicy, evaluateSpendLimits, matchingLimit, type SpendRequest } from './evaluate.js';
+export {
+  describePolicyChange,
+  diffPolicies,
+  formatPolicyDiff,
+  type LimitField,
+  type PolicyChange,
+  type PolicyDiff,
+  type SignerLimitField,
+} from './diff.js';
 export { MemoryPolicyStore } from './store.js';
 export {
   computePoliciesDigestHex,
