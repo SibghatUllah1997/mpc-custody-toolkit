@@ -88,9 +88,11 @@ import {
   buildPolicyReplaceRequest,
   decodePolicyReplaceRequest,
   decodePolicySnapshot,
+  diffPolicies,
   encodePolicyReplaceRequest,
   encodePolicySnapshot,
   evaluateSpendLimits,
+  formatPolicyDiff,
   freezePolicy,
   inspectPolicyReplace,
   issuePolicyReplaceReceipt,
@@ -99,6 +101,7 @@ import {
   signPolicySnapshot,
   spendActivityFromLog,
   type Policy,
+  type PolicyDiff,
   type PolicyReplaceRequest,
   type PolicyReplaceStatus,
   type PolicySnapshot,
@@ -1443,6 +1446,24 @@ export async function runPolicyReplaceRequest(
   return request;
 }
 
+export type PolicyDiffArgs = {
+  current: string;
+  next: string;
+};
+
+export function parsePolicyDiffArgs(args: ParsedArgs): PolicyDiffArgs {
+  return {
+    current: requireFlagString(args, 'current', { message: 'policy-diff requires --current <file>' }),
+    next: requireFlagString(args, 'next', { message: 'policy-diff requires --next <file>' }),
+  };
+}
+
+export async function runPolicyDiff(parsed: PolicyDiffArgs): Promise<PolicyDiff> {
+  const current = loadPolicyJson(await readFile(parsed.current, 'utf8'));
+  const next = loadPolicyJson(await readFile(parsed.next, 'utf8'));
+  return diffPolicies(current, next);
+}
+
 export async function runPolicyReplaceReceipt(
   parsed: PolicyReplaceReceiptArgs,
   clock?: { now?: Date }
@@ -1708,6 +1729,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit queue-status --file <queue.json> [--id <hex>] [--json]');
   console.error('  mpc-toolkit policy-export --policy <policy.json> --key-file <path> --out <snapshot.json> [--ttl 1h | --expires <utc>] [--json]');
   console.error('  mpc-toolkit policy-verify --snapshot <snapshot.json> --pubkey <hex> [--json]');
+  console.error('  mpc-toolkit policy-diff --current <policy.json> --next <policy.json> [--json]');
   console.error('  mpc-toolkit policy-replace-request --current <policy.json> --next <policy.json> --approvers id:pubkey,... --out <request.json> [--threshold <k>] [--ttl 1h | --expires <utc>] [--json]');
   console.error('  mpc-toolkit policy-replace-receipt --request <request.json> --signer <id> --key-file <path> [--json]');
   console.error('  mpc-toolkit policy-replace --current <policy.json> --next <policy.json> --request <request.json> [--out <policy.json>] [--json]');
@@ -2066,6 +2088,13 @@ async function main() {
     const out = await runPolicyVerify(parsePolicyVerifyArgs(args));
     log.info(`policy snapshot ${out.policyId} verified`);
     console.log(emitCliResult(out, args));
+    return;
+  }
+
+  if (cmd === 'policy-diff') {
+    const diff = await runPolicyDiff(parsePolicyDiffArgs(args));
+    log.info(diff.same ? 'policies are identical' : `${diff.changes.length} change(s) between policies`);
+    console.log(wantsJson(args) ? emitCliResult(diff, args) : formatPolicyDiff(diff));
     return;
   }
 
