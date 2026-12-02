@@ -1,3 +1,9 @@
+## 2026-12-02
+
+- `policy-diff --current --next` lists what a proposed policy edit changes: threshold, signers, per-asset limits and allowlists, and signer rate limits. `--json` prints the structured list.
+- `policy-replace-request` now includes the same list as `changes` and warns when the policy id differs.
+- Roadmap item for the policy diff is marked done.
+
 ## 2026-12-01
 
 - `policy-replace-request` binds a proposed policy file to the SHA-256 of both the current and the next policy. Approvers add compact ECDSA receipts with `policy-replace-receipt`.
