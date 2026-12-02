@@ -2099,10 +2099,13 @@ async function main() {
   }
 
   if (cmd === 'policy-replace-request') {
-    const request = await runPolicyReplaceRequest(parsePolicyReplaceRequestArgs(args));
+    const parsed = parsePolicyReplaceRequestArgs(args);
+    const request = await runPolicyReplaceRequest(parsed);
     const status = inspectPolicyReplace(request);
+    const changes = await runPolicyDiff({ current: parsed.current, next: parsed.next });
     log.info(`wrote policy-replace ${request.data.id}; need ${status.needed} receipt(s)`);
-    console.log(emitCliResult({ ok: true, path: args['out'], request, status }, args));
+    if (changes.idChanged) log.warn(`policy id changes from ${changes.fromId} to ${changes.toId}`);
+    console.log(emitCliResult({ ok: true, path: args['out'], request, status, changes }, args));
     return;
   }
 

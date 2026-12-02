@@ -1,9 +1,15 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { spawnSync } from 'child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import { describe, expect, it } from 'vitest';
 import { parseArgs, parsePolicyDiffArgs, runPolicyDiff } from '../src/cli';
+import { generateKeyPair } from '../src/crypto/secp256k1';
 import type { Policy } from '../src/policy';
+import { bytesToHex } from '../src/utils/bytes';
+
+const built = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist/src/cli.js');
 
 const current: Policy = {
   id: 'vault-main',
@@ -69,6 +75,31 @@ describe('policy-diff CLI', () => {
       await expect(runPolicyDiff({ current: a, next: bad })).rejects.toThrow();
       writeFileSync(bad, '{not json');
       await expect(runPolicyDiff({ current: a, next: bad })).rejects.toThrow(/Invalid JSON/);
+    });
+  });
+
+  it.skipIf(!existsSync(built))('prints readable lines, and a diff next to a new replace request', async () => {
+    await withDir(async (dir) => {
+      const a = join(dir, 'current.json');
+      const b = join(dir, 'next.json');
+      writeFileSync(a, JSON.stringify(current));
+      writeFileSync(b, JSON.stringify({ ...current, threshold: 1 }));
+      const text = spawnSync(process.execPath, [built, 'policy-diff', '--current', a, '--next', b], {
+        encoding: 'utf8',
+      });
+      expect(text.status).toBe(0);
+      expect(text.stdout.trim()).toBe('threshold: 2 -> 1');
+
+      const out = join(dir, 'request.json');
+      const pub = bytesToHex(generateKeyPair().publicKey);
+      const res = spawnSync(
+        process.execPath,
+        [built, 'policy-replace-request', '--current', a, '--next', b, '--approvers', `alice:${pub},bob:${pub}`, '--out', out, '--json'],
+        { encoding: 'utf8' }
+      );
+      expect(res.status).toBe(0);
+      const body = JSON.parse(res.stdout);
+      expect(body.changes.changes).toEqual([{ kind: 'threshold', from: 2, to: 1 }]);
     });
   });
 });
