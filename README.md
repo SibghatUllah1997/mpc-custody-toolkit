@@ -58,6 +58,7 @@ npx mpc-toolkit queue-receipt --file queue.json --signer alice --key-file alice.
 npx mpc-toolkit queue-status --file queue.json --json
 npx mpc-toolkit policy-export --policy vault.json --key-file policy.key --out snap.json --ttl 1h
 npx mpc-toolkit policy-verify --snapshot snap.json --pubkey <hex> --json
+npx mpc-toolkit policy-diff --current vault.json --next vault-new.json
 npx mpc-toolkit policy-replace-request --current vault.json --next vault-new.json --approvers alice:<hex>,bob:<hex> --out replace.json
 npx mpc-toolkit policy-replace-receipt --request replace.json --signer alice --key-file alice.key
 npx mpc-toolkit policy-replace --current vault.json --next vault-new.json --request replace.json
@@ -83,6 +84,7 @@ Notes:
 - A pre-sign pipeline that combines transaction validation, an optional k-of-n receipt queue, policy, and optional simulation
 - A local pending-approval queue of signed receipts (`queue-create` / `queue-receipt` / `queue-status`), with an optional delay after k receipts before pre-sign
 - A signed policy snapshot (`policy-export` / `policy-verify`) the offline machine can check before air-gap signing
+- A policy diff (`policy-diff`) that lists what a proposed edit changes before anyone signs
 - A k-of-n receipt set (`policy-replace`) that must be collected before a policy file can be overwritten
 - Single-party ECDSA (compact low-S) over a 32-byte digest, including helpers to sign and verify a transaction
 - A toy 2-of-3 threshold demo: Shamir combine offline, then a single-party signature (see `docs/THRESHOLD.md`)

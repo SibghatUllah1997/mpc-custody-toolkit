@@ -74,4 +74,6 @@ A leftover policy file can be overwritten by anyone who can write the disk. `pol
 
 `policy-replace-request` writes a `policy-replace` file bound to the SHA-256 of both the current and the proposed policy. Approvers add compact ECDSA receipts with `policy-replace-receipt` (the same `id:pubkey` list shape as the approval queue, under a separate domain so a transfer receipt cannot be reused). `policy-replace --current --next --request` overwrites the current file only when the threshold is met and both files still match those digests. An optional `--ttl` / `--expires` refuses leftover requests after the deadline.
 
+Before anyone signs, `policy-diff --current --next` prints what the edit would change: the threshold, signers added or removed, per-asset limits and allowlists, and signer rate limits. It reads the same two files and writes nothing; `--json` gives the structured list. `policy-replace-request` includes the same list as `changes` in its output, and warns when the policy id differs. Allowlists and denylists are compared as sets, so reordering an address list is not a change.
+
 Default `--threshold` is the current policy's threshold. Receipts are stored on the request file itself.
