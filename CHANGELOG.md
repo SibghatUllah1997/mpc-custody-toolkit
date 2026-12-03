@@ -1,3 +1,9 @@
+## 2026-12-03
+
+- `spend-status --policy [--file] [--asset]` shows, for each rolling spend window, how much is used, how much is left, and when the oldest counted spend leaves the window. `--json` prints the same rows as data.
+- The left-over amount matches `spend-check`: it is the largest request that still passes, which a generated-history test now checks.
+- Roadmap item for the window headroom view is marked done.
+
 ## 2026-12-02
 
 - `policy-diff --current --next` lists what a proposed policy edit changes: threshold, signers, per-asset limits and allowlists, and signer rate limits. `--json` prints the structured list.
