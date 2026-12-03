@@ -828,7 +828,7 @@ export async function runSpendCheck(
   };
 }
 
-export type SpendStatusArgs = { policy: string; file?: string };
+export type SpendStatusArgs = { policy: string; file?: string; asset?: string };
 
 export function parseSpendStatusArgs(args: ParsedArgs): SpendStatusArgs {
   const parsed: SpendStatusArgs = {
@@ -836,6 +836,8 @@ export function parseSpendStatusArgs(args: ParsedArgs): SpendStatusArgs {
   };
   const file = optionalFlagString(args, 'file');
   if (file !== undefined) parsed.file = file;
+  const asset = optionalFlagString(args, 'asset');
+  if (asset !== undefined) parsed.asset = asset;
   return parsed;
 }
 
@@ -846,7 +848,10 @@ export async function runSpendStatus(
   const policy = loadPolicyJson(await readFile(parsed.policy, 'utf8'));
   const records = parsed.file !== undefined ? await readSpendLog(parsed.file) : [];
   const spend = spendActivityFromLog(records, clock?.now ?? new Date());
-  return { history: records.length, windows: windowHeadroom(policy, spend) };
+  const windows = windowHeadroom(policy, spend).filter(
+    (row) => parsed.asset === undefined || row.asset === parsed.asset
+  );
+  return { history: records.length, windows };
 }
 
 export function parseDoctorArgs(args: ParsedArgs): DoctorTargets {
@@ -1751,7 +1756,7 @@ function printUsage(): void {
   console.error("  mpc-toolkit queue-create --file <queue.json> --threshold <k> --approvers id:pubkey,... (--tx '<json>' | --from <hex> --to <hex> --value <n> | --digest <hex>) [--ttl 1h | --expires <utc>] [--delay 15m] [--json]");
   console.error('  mpc-toolkit queue-receipt --file <queue.json> --signer <id> --key-file <path> [--id <hex>] [--json]');
   console.error('  mpc-toolkit queue-status --file <queue.json> [--id <hex>] [--json]');
-  console.error('  mpc-toolkit spend-status --policy <policy.json> [--file <spends.jsonl>] [--json]');
+  console.error('  mpc-toolkit spend-status --policy <policy.json> [--file <spends.jsonl>] [--asset <ticker>] [--json]');
   console.error('  mpc-toolkit policy-export --policy <policy.json> --key-file <path> --out <snapshot.json> [--ttl 1h | --expires <utc>] [--json]');
   console.error('  mpc-toolkit policy-verify --snapshot <snapshot.json> --pubkey <hex> [--json]');
   console.error('  mpc-toolkit policy-diff --current <policy.json> --next <policy.json> [--json]');
@@ -2189,9 +2194,13 @@ async function main() {
   }
 
   if (cmd === 'spend-status') {
-    const out = await runSpendStatus(parseSpendStatusArgs(args));
+    const parsed = parseSpendStatusArgs(args);
+    const out = await runSpendStatus(parsed);
     log.info(`spend-status ${out.windows.length} window(s), ${out.history} logged spend(s)`);
-    console.log(wantsJson(args) ? emitCliResult(out, args) : formatWindowHeadroom(out.windows));
+    const none = parsed.asset;
+    if (wantsJson(args)) console.log(emitCliResult(out, args));
+    else if (out.windows.length === 0 && none !== undefined) console.log(`no rolling spend window for ${none}`);
+    else console.log(formatWindowHeadroom(out.windows));
     return;
   }
 

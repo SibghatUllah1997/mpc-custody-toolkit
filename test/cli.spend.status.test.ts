@@ -34,6 +34,9 @@ describe('spend-status flags', () => {
     expect(
       parseSpendStatusArgs(parseArgs(['spend-status', '--policy', 'p.json', '--file', 's.jsonl']))
     ).toEqual({ policy: 'p.json', file: 's.jsonl' });
+    expect(
+      parseSpendStatusArgs(parseArgs(['spend-status', '--policy', 'p.json', '--asset', 'ETH']))
+    ).toEqual({ policy: 'p.json', asset: 'ETH' });
     expect(() => parseSpendStatusArgs(parseArgs(['spend-status']))).toThrow(/requires --policy/);
   });
 });
@@ -60,6 +63,27 @@ describe('runSpendStatus', () => {
     });
   });
 
+  it('limits the rows to one asset', async () => {
+    await withDir(async (dir) => {
+      const two: Policy = {
+        ...policy,
+        limits: [
+          ...policy.limits,
+          { asset: 'USDC', maxValue: '500', windowSeconds: 86_400, maxWindowValue: '2000' },
+        ],
+      };
+      const policyFile = join(dir, 'policy.json');
+      writeFileSync(policyFile, JSON.stringify(two));
+      const now = new Date('2026-12-03T08:20:00.000Z');
+      const all = await runSpendStatus({ policy: policyFile }, { now });
+      expect(all.windows.map((w) => w.asset)).toEqual(['ETH', 'USDC']);
+      const one = await runSpendStatus({ policy: policyFile, asset: 'USDC' }, { now });
+      expect(one.windows.map((w) => w.asset)).toEqual(['USDC']);
+      const missing = await runSpendStatus({ policy: policyFile, asset: 'DAI' }, { now });
+      expect(missing.windows).toEqual([]);
+    });
+  });
+
   it('says so when the policy has no rolling window', () => {
     expect(formatWindowHeadroom([])).toBe('no rolling spend windows in this policy');
   });
@@ -77,6 +101,12 @@ describe('runSpendStatus', () => {
         encoding: 'utf8',
       });
       expect(JSON.parse(json.stdout).windows[0].remaining).toBe('100');
+      const none = spawnSync(
+        process.execPath,
+        [built, 'spend-status', '--policy', policyFile, '--asset', 'DAI'],
+        { encoding: 'utf8' }
+      );
+      expect(none.stdout.trim()).toBe('no rolling spend window for DAI');
     });
   });
 });
