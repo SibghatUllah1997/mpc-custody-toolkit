@@ -22,7 +22,7 @@ Everything below is reachable from the package root, e.g.
 | [Hd](#hd) | 19 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
-| [Policy](#policy) | 117 |
+| [Policy](#policy) | 118 |
 | [PreSign](#presign) | 9 |
 | [Prompt](#prompt) | 9 |
 | [Queue](#queue) | 39 |
@@ -377,6 +377,7 @@ Everything below is reachable from the package root, e.g.
 | `evaluatePolicy` | function | `(policy: Policy, request: SignRequest, activity?: ApprovalActivity \| undefined, spend?: SpendActivity \| undefined): PolicyDecision` | Decide whether `request` may proceed under `policy`. |
 | `evaluateSpendLimits` | function | `(policy: Policy, request: SpendRequest, spend?: SpendActivity \| undefined): PolicyDecision` | Check only the matched spend cap and destination lists. |
 | `formatPolicyDiff` | function | `(diff: PolicyDiff): string` | Render a whole diff as text; an identical pair says so in one line. |
+| `formatWindowHeadroom` | function | `(rows: readonly WindowHeadroom[]): string` | One line per row, or a short note when no limit has a rolling window. |
 | `freezeDestinationList` | function | `(list: unknown, label: string): string[]` | Normalize a destination list: unique, canonical hex, capped length. |
 | `freezePolicy` | function | `(policy: Policy): Policy` | Return a frozen deep copy after validation so callers cannot mutate stored policy. |
 | `freezeSignerRateLimit` | function | `(limit: SignerRateLimit): SignerRateLimit` | Frozen copy with only the known fields. |

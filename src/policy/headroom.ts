@@ -6,6 +6,7 @@
 
 import { parseDecimalInteger } from './amount.js';
 import { matchingLimit } from './evaluate.js';
+import { formatUtcTimestamp } from '../time/parse.js';
 import type { Policy } from './types.js';
 import type { SpendActivity } from './window.js';
 
@@ -71,4 +72,16 @@ export function windowHeadroom(policy: Policy, spend: SpendActivity): WindowHead
     rows.push(row);
   }
   return rows;
+}
+
+/** One line per row, or a short note when no limit has a rolling window. */
+export function formatWindowHeadroom(rows: readonly WindowHeadroom[]): string {
+  if (rows.length === 0) return 'no rolling spend windows in this policy';
+  return rows
+    .map((r) => {
+      const base = `${r.asset}: ${r.used} of ${r.maxWindowValue} used in ${r.windowSeconds}s, ${r.remaining} left`;
+      if (r.nextFreeAt === undefined) return base;
+      return `${base}, oldest spend leaves at ${formatUtcTimestamp(new Date(r.nextFreeAt * 1000))}`;
+    })
+    .join('\n');
 }
