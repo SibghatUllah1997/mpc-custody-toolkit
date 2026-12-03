@@ -45,6 +45,7 @@ npx mpc-toolkit audit-append --file decisions.jsonl --kind policy-decision --out
 npx mpc-toolkit audit-read --file decisions.jsonl --json
 npx mpc-toolkit spend-record --file spends.jsonl --asset ETH --value 40 --json
 npx mpc-toolkit spend-check --policy vault.json --asset ETH --value 20 --file spends.jsonl --json
+npx mpc-toolkit spend-status --policy vault.json --file spends.jsonl
 npx mpc-toolkit hash-message --text 'Hello World' --json
 npx mpc-toolkit address --pubkey <hex> --json
 npx mpc-toolkit addresses --xpub <xpub> --chain 0 --count 5 --json
@@ -77,7 +78,7 @@ Notes:
 - Shamir secret sharing over the secp256k1 scalar field (k-of-n, n ≤ 8, unique x), with optional Feldman commitments so one share can be checked without combining
 - A foundation roundtrip check (`mpc-toolkit check`) that keygen, split, and combine still agree
 - A local policy engine: signers, thresholds, per-asset limits and destination lists, optional rolling spend windows, and an in-memory JSON store
-- A local JSONL spend ledger (`spend-record` / `spend-check`) used by those rolling windows
+- A local JSONL spend ledger (`spend-record` / `spend-check`) used by those rolling windows, with `spend-status` to see what is left in each window
 - An append-only JSONL audit log of policy decisions and pre-sign outcomes (`mpc-toolkit audit-append` / `audit-read`)
 - Frozen Shamir reconstruction vectors and a chain-agnostic transaction object (`from`, `to`, `value`, `data`)
 - A pure transaction simulator (mock gas/fee estimate plus spend-limit check), see `docs/SIMULATION.md`

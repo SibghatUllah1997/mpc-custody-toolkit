@@ -37,6 +37,8 @@ A limit may set `windowSeconds` and `maxWindowValue` together. Evaluation stays 
 
 `MemorySpendLedger` records a transfer after it is allowed. For a file, `spend-record` appends a checksummed JSONL line (`type: spend-event`) and `spend-check` evaluates a policy against that log. Deleting a line lets that amount leave the window early; the log is a local record, not a MAC against a hostile operator.
 
+`spend-status --policy <file> [--file <spends.jsonl>] [--asset <ticker>]` shows, for each asset whose limit has a rolling window, how much is used, how much is left, and when the oldest counted spend leaves the window. The left-over amount is the largest request that would still pass `spend-check`. A catch-all `*` window is reported once per asset found in the log. `--json` gives the same rows as data.
+
 ### Signed receipts
 
 String approval ids are enough for a demo. For a local pending queue, each listed signer attaches an ECDSA receipt over the request id and digest (`Queue.issueReceipt`). Pre-sign accepts `queueItem` and will not run policy until `threshold` distinct receipts verify. See [QUEUE.md](QUEUE.md).
