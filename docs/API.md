@@ -22,7 +22,7 @@ Everything below is reachable from the package root, e.g.
 | [Hd](#hd) | 19 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
-| [Policy](#policy) | 115 |
+| [Policy](#policy) | 117 |
 | [PreSign](#presign) | 9 |
 | [Prompt](#prompt) | 9 |
 | [Queue](#queue) | 39 |
@@ -463,6 +463,8 @@ Everything below is reachable from the package root, e.g.
 | `verifyPolicyReplaceReceipt` | function | `(request: PolicyReplaceRequest, receipt: ApproverReceipt): void` |  |
 | `verifyPolicySnapshot` | function | `(snapshot: PolicySnapshot, opts?: { publicKey?: string \| Uint8Array<ArrayBufferLike> \| undefined; now?: Date \| undefined; } \| undefined): PolicySnapshot` | Recompute the digest and check the compact signature. |
 | `windowedSpendTotal` | function | `(history: readonly SpendEvent[], asset: string, value: string, now: number, windowSeconds: number): bigint` | Sum history for `asset` that falls inside the window, plus `value`. |
+| `windowHeadroom` | function | `(policy: Policy, spend: SpendActivity): WindowHeadroom[]` | One row per asset whose matching limit has a rolling window. |
+| `WindowHeadroom` | type | `{ asset: string; limitAsset: string; windowSeconds: number; maxWindowValue: string; used: string; remaining: string; events: number; nextFreeAt?: number; }` |  |
 
 ## PreSign
 

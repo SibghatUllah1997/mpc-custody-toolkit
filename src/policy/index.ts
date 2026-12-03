@@ -75,6 +75,7 @@ export {
   type SpendLogDraft,
   type SpendLogRecord,
 } from './spendlog.js';
+export { windowHeadroom, type WindowHeadroom } from './headroom.js';
 export { evaluatePolicy, evaluateSpendLimits, matchingLimit, type SpendRequest } from './evaluate.js';
 export {
   describePolicyChange,
