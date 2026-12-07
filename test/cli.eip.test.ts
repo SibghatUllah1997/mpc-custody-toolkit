@@ -6,7 +6,7 @@ import {
   runHashTyped,
   runSigningPrompt,
 } from '../src/cli';
-import { publicKeyToP2wpkh } from '../src/btc';
+import { publicKeyToP2tr, publicKeyToP2wpkh } from '../src/btc';
 import { generateKeyPair } from '../src/crypto/secp256k1';
 import { hashPersonalMessageText, publicKeyToAddress, typedDataDigestHex, type TypedData } from '../src/eip';
 import { InputError } from '../src/errors';
@@ -107,6 +107,18 @@ describe('CLI address', () => {
     expect(out.address.startsWith('tb1q')).toBe(true);
     expect(out.bitcoin).toBe(out.address);
     expect(out.network).toBe('testnet');
+  });
+
+  it('always lists the P2TR address and can print it as the main address', () => {
+    const pair = generateKeyPair();
+    const publicKey = bytesToHex(pair.publicKey);
+    const plain = runAddress(publicKey);
+    expect(plain.taproot).toBe(publicKeyToP2tr(publicKey));
+    expect(plain.taproot.startsWith('bc1p')).toBe(true);
+    const out = runAddress(publicKey, { chain: 'taproot', network: 'testnet' });
+    expect(out.address).toBe(publicKeyToP2tr(publicKey, 'testnet'));
+    expect(out.address.startsWith('tb1p')).toBe(true);
+    expect(out.taproot).toBe(out.address);
   });
 });
 
