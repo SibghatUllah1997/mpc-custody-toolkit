@@ -1,4 +1,4 @@
-import { publicKeyToP2wpkh } from '../btc/index.js';
+import { publicKeyToP2tr, publicKeyToP2wpkh } from '../btc/index.js';
 import {
   hashPersonalMessage,
   hashTypedDataParts,
@@ -47,6 +47,7 @@ function publicKeyLines(publicKeyHex: string | undefined): string[] {
   try {
     lines.push(field('Address', publicKeyToAddress(pub)));
     lines.push(field('Bitcoin', publicKeyToP2wpkh(pub)));
+    lines.push(field('Taproot', publicKeyToP2tr(pub)));
   } catch {
     // Length-checked hex that is not a curve point still shows the key.
   }

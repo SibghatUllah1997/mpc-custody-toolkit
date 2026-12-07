@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeDigestSigning, describePersonalSigning, describeSigningRequest, describeTypedDataSigning } from '../src/prompt';
 import { generateKeyPair } from '../src/crypto/secp256k1';
-import { publicKeyToP2wpkh } from '../src/btc';
+import { publicKeyToP2tr, publicKeyToP2wpkh } from '../src/btc';
 import { hashPersonalMessageText, publicKeyToAddress, typedDataDigestHex, type TypedData } from '../src/eip';
 import { transactionDigest } from '../src/tx';
 import { bytesToHex } from '../src/utils/bytes';
@@ -109,6 +109,7 @@ describe('describeSigningRequest', () => {
     expect(prompt.text).toContain(`Public key   ${publicKeyHex}`);
     expect(prompt.text).toContain(`Address      ${publicKeyToAddress(publicKeyHex)}`);
     expect(prompt.text).toContain(`Bitcoin      ${publicKeyToP2wpkh(publicKeyHex)}`);
+    expect(prompt.text).toContain(`Taproot      ${publicKeyToP2tr(publicKeyHex)}`);
   });
 });
 
@@ -139,6 +140,7 @@ describe('describeDigestSigning', () => {
     expect(prompt.text).toContain(`Public key   ${publicKeyHex}`);
     expect(prompt.text).toContain(`Address      ${publicKeyToAddress(publicKeyHex)}`);
     expect(prompt.text).toContain(`Bitcoin      ${publicKeyToP2wpkh(publicKeyHex)}`);
+    expect(prompt.text).toContain(`Taproot      ${publicKeyToP2tr(publicKeyHex)}`);
   });
 
   it('rejects a digest that is not 32 bytes', () => {
