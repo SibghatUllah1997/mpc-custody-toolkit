@@ -77,3 +77,4 @@ Focus: rolling spend caps so a vault cannot drip its budget out one allowed tran
 56. [x] Require a k-of-n receipt set before a policy file can be replaced. (2026‑12‑01)
 57. [x] Add a policy diff so approvers can see what a proposed replacement changes before they sign. (2026‑12‑02)
 58. [x] Add a window headroom view so approvers can see what is left in each rolling spend cap. (2026‑12‑03)
+59. [x] Encode Bitcoin P2TR (bech32m) key-path taproot addresses from compressed public keys for signing prompts. (2026‑12‑07)

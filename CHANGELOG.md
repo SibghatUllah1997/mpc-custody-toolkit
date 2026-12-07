@@ -1,3 +1,9 @@
+## 2026-12-07
+
+- Compressed secp256k1 public keys encode to key-path Taproot (P2TR) bech32m addresses using the BIP-341 output key with no script tree. The BIP-86 first receive address is a test vector.
+- `address` now also returns a `taproot` field and accepts `--chain taproot` (with `--network testnet` for `tb1p`). Signing prompts show the `bc1p` address next to the EIP-55 and P2WPKH ones.
+- Roadmap item for Taproot addresses is marked done.
+
 ## 2026-12-03
 
 - `spend-status --policy [--file] [--asset]` shows, for each rolling spend window, how much is used, how much is left, and when the oldest counted spend leaves the window. `--json` prints the same rows as data.
