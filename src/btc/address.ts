@@ -20,7 +20,7 @@ export const BITCOIN_HRP: Readonly<Record<BitcoinNetwork, 'bc' | 'tb'>> = Object
   testnet: 'tb',
 });
 
-function compressedPublicKey(value: string | Uint8Array, field = 'publicKey'): Uint8Array {
+export function compressedPublicKey(value: string | Uint8Array, field = 'publicKey'): Uint8Array {
   const bytes = value instanceof Uint8Array ? value : hexToBytes(value, PUBLIC_KEY_COMPRESSED_BYTES);
   if (bytes.length !== PUBLIC_KEY_COMPRESSED_BYTES) {
     throw new InputError(

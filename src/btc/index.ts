@@ -7,3 +7,10 @@ export {
   publicKeyToP2wpkh,
   type BitcoinNetwork,
 } from './address.js';
+export {
+  P2TR_PROGRAM_BYTES,
+  P2TR_WITNESS_VERSION,
+  encodeP2tr,
+  publicKeyToP2tr,
+  taprootOutputKey,
+} from './taproot.js';
