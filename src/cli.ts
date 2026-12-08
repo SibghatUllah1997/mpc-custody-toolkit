@@ -44,7 +44,13 @@ import {
   publicKeyToAddress,
   type TypedData,
 } from './eip/index.js';
-import { publicKeyToP2tr, publicKeyToP2wpkh, type BitcoinNetwork } from './btc/index.js';
+import {
+  decodeSegwitAddress,
+  publicKeyToP2tr,
+  publicKeyToP2wpkh,
+  type BitcoinNetwork,
+  type DecodedSegwitAddress,
+} from './btc/index.js';
 import {
   describeDigestSigning,
   describePersonalSigning,
@@ -529,6 +535,17 @@ export function runAddress(publicKeyHex: string, opts: AddressCommandOptions = {
   const taproot = publicKeyToP2tr(publicKeyHex, network);
   const address = opts.chain === 'bitcoin' ? bitcoin : opts.chain === 'taproot' ? taproot : eth;
   return { publicKey: normalizeHex(publicKeyHex), address, bitcoin, taproot, network };
+}
+
+export type AddressInfoResult = DecodedSegwitAddress & {
+  /** The address in lowercase, as it is normally written. */
+  address: string;
+};
+
+/** Check a Bitcoin segwit address and say which script and network it is for. */
+export function runAddressInfo(address: string): AddressInfoResult {
+  const decoded = decodeSegwitAddress(address);
+  return { address: address.trim().toLowerCase(), ...decoded };
 }
 
 /** Watch-only listing: xpub in, EIP-55 addresses out, no secret. */
