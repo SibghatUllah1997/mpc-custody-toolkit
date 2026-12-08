@@ -14,3 +14,8 @@ export {
   publicKeyToP2tr,
   taprootOutputKey,
 } from './taproot.js';
+export {
+  decodeSegwitAddress,
+  type DecodedSegwitAddress,
+  type SegwitAddressType,
+} from './decode.js';

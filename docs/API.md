@@ -11,7 +11,7 @@ Everything below is reachable from the package root, e.g.
 | [Airgap](#airgap) | 41 |
 | [Audit](#audit) | 27 |
 | [Bench](#bench) | 15 |
-| [Btc](#btc) | 12 |
+| [Btc](#btc) | 15 |
 | [Docs](#docs) | 21 |
 | [Doctor](#doctor) | 10 |
 | [Ecdsa](#ecdsa) | 5 |
@@ -164,6 +164,8 @@ Everything below is reachable from the package root, e.g.
 | --- | --- | --- | --- |
 | `BITCOIN_HRP` | const | `Readonly<Record<BitcoinNetwork, 'bc' \| 'tb'>>` | Bech32 human-readable parts for the supported networks. |
 | `BitcoinNetwork` | type | `'mainnet' \| 'testnet'` | Bitcoin networks this encoder can name. |
+| `DecodedSegwitAddress` | type | `{ network: BitcoinNetwork; version: number; program: string; type: SegwitAddressType; }` |  |
+| `decodeSegwitAddress` | function | `(address: string): DecodedSegwitAddress` | Decode and validate a native segwit address (BIP-173 / BIP-350). |
 | `encodeP2tr` | function | `(program: Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Encode a 32-byte witness program as a version-1 P2TR bech32m address (`bc1p...` on mainnet, `tb1p...` on testnet). |
 | `encodeP2wpkh` | function | `(program: Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Encode a 20-byte witness program as a version-0 P2WPKH bech32 address (`bc1q...` on mainnet, `tb1q...` on testnet). |
 | `hash160` | function | `(data: Uint8Array<ArrayBufferLike>): Uint8Array<ArrayBufferLike>` | HASH160: RIPEMD-160(SHA-256(data)). |
@@ -173,6 +175,7 @@ Everything below is reachable from the package root, e.g.
 | `P2WPKH_WITNESS_VERSION` | const | `0` | Witness version 0, as used by P2WPKH and P2WSH. |
 | `publicKeyToP2tr` | function | `(publicKey: string \| Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Taproot (P2TR) address of a compressed secp256k1 public key used as a key-path-only internal key, as in BIP-86 wallets. |
 | `publicKeyToP2wpkh` | function | `(publicKey: string \| Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Native segwit (P2WPKH) address of a compressed secp256k1 public key: HASH160 of the compressed key, then bech32 witness version 0. |
+| `SegwitAddressType` | type | `'p2wpkh' \| 'p2wsh' \| 'p2tr' \| 'witness-unknown'` | Script types a segwit address can name. |
 | `taprootOutputKey` | function | `(publicKey: string \| Uint8Array<ArrayBufferLike>): Uint8Array<ArrayBufferLike>` | BIP-341 output key for a key-path-only taproot output (no script tree): the x-only coordinate of `P + H_TapTweak(x(P)) * G`, where `P` is the internal key lifted to an even Y. |
 
 ## Docs
