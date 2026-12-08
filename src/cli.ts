@@ -1769,6 +1769,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit hash-message --hex <hex> [--json]');
   console.error('  mpc-toolkit hash-typed --typed \'<json>\' [--json]');
   console.error('  mpc-toolkit address --pubkey <hex> [--chain ethereum|bitcoin|taproot] [--network mainnet|testnet] [--json]');
+  console.error('  mpc-toolkit address-info --address <bc1...|tb1...> [--json]');
   console.error('  mpc-toolkit addresses --xpub <xpub> [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
   console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex>] [--yes] [--json]');
@@ -1974,6 +1975,12 @@ async function main() {
     const chain = parseAddressChain(optionalFlagString(args, 'chain'));
     const network = parseBitcoinNetwork(optionalFlagString(args, 'network'));
     console.log(emitCliResult(runAddress(publicKeyHex, { chain, network }), args));
+    return;
+  }
+
+  if (cmd === 'address-info') {
+    const address = requireFlagString(args, 'address', { message: 'address-info requires --address <addr>' });
+    console.log(emitCliResult(runAddressInfo(address), args));
     return;
   }
 
