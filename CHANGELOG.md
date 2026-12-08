@@ -1,3 +1,9 @@
+## 2026-12-08
+
+- `decodeSegwitAddress` reads native segwit addresses (BIP-173 / BIP-350) and checks the checksum variant for the witness version, mixed case, and program length. It names the script type (P2WPKH, P2WSH, P2TR, or unknown) and the network.
+- New `address-info --address <addr>` command (and `runAddressInfo`) prints those fields; `--json` prints them as data and an invalid address exits non-zero.
+- Roadmap item for segwit address decoding is marked done.
+
 ## 2026-12-07
 
 - Compressed secp256k1 public keys encode to key-path Taproot (P2TR) bech32m addresses using the BIP-341 output key with no script tree. The BIP-86 first receive address is a test vector.
