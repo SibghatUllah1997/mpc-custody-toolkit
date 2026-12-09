@@ -19,3 +19,12 @@ export {
   type DecodedSegwitAddress,
   type SegwitAddressType,
 } from './decode.js';
+export {
+  LEGACY_HASH_BYTES,
+  LEGACY_VERSION_BYTE,
+  decodeLegacyAddress,
+  encodeP2pkh,
+  encodeP2sh,
+  type DecodedLegacyAddress,
+  type LegacyAddressType,
+} from './legacy.js';
