@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha256';
 import { createBase58check } from '@scure/base';
 import { InputError } from '../errors/input.js';
-import type { BitcoinNetwork } from './address.js';
+import { compressedPublicKey, hash160, type BitcoinNetwork } from './address.js';
 
 /** Script types the old base58check addresses can name. */
 export type LegacyAddressType = 'p2pkh' | 'p2sh';
@@ -54,6 +54,14 @@ export function encodeP2pkh(hash: Uint8Array, network: BitcoinNetwork = 'mainnet
 /** Encode a 20-byte script hash as a P2SH address (`3...` on mainnet, `2...` on testnet). */
 export function encodeP2sh(hash: Uint8Array, network: BitcoinNetwork = 'mainnet'): string {
   return encodeLegacy('p2sh', hash, network);
+}
+
+/**
+ * Legacy P2PKH address of a compressed secp256k1 public key: HASH160 of the
+ * compressed key, then base58check with the network's version byte.
+ */
+export function publicKeyToP2pkh(publicKey: string | Uint8Array, network: BitcoinNetwork = 'mainnet'): string {
+  return encodeP2pkh(hash160(compressedPublicKey(publicKey)), network);
 }
 
 /**

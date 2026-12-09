@@ -11,7 +11,7 @@ Everything below is reachable from the package root, e.g.
 | [Airgap](#airgap) | 41 |
 | [Audit](#audit) | 27 |
 | [Bench](#bench) | 15 |
-| [Btc](#btc) | 22 |
+| [Btc](#btc) | 23 |
 | [Docs](#docs) | 21 |
 | [Doctor](#doctor) | 10 |
 | [Ecdsa](#ecdsa) | 5 |
@@ -180,6 +180,7 @@ Everything below is reachable from the package root, e.g.
 | `P2TR_WITNESS_VERSION` | const | `1` | Witness version 1, as used by taproot outputs. |
 | `P2WPKH_PROGRAM_BYTES` | const | `20` | HASH160 (RIPEMD-160 of SHA-256) length used by P2WPKH witness programs. |
 | `P2WPKH_WITNESS_VERSION` | const | `0` | Witness version 0, as used by P2WPKH and P2WSH. |
+| `publicKeyToP2pkh` | function | `(publicKey: string \| Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Legacy P2PKH address of a compressed secp256k1 public key: HASH160 of the compressed key, then base58check with the network's version byte. |
 | `publicKeyToP2tr` | function | `(publicKey: string \| Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Taproot (P2TR) address of a compressed secp256k1 public key used as a key-path-only internal key, as in BIP-86 wallets. |
 | `publicKeyToP2wpkh` | function | `(publicKey: string \| Uint8Array<ArrayBufferLike>, network?: BitcoinNetwork): string` | Native segwit (P2WPKH) address of a compressed secp256k1 public key: HASH160 of the compressed key, then bech32 witness version 0. |
 | `SegwitAddressType` | type | `'p2wpkh' \| 'p2wsh' \| 'p2tr' \| 'witness-unknown'` | Script types a segwit address can name. |

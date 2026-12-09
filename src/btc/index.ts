@@ -25,6 +25,7 @@ export {
   decodeLegacyAddress,
   encodeP2pkh,
   encodeP2sh,
+  publicKeyToP2pkh,
   type DecodedLegacyAddress,
   type LegacyAddressType,
 } from './legacy.js';

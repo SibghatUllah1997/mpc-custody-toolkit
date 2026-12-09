@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decodeLegacyAddress, encodeP2pkh, encodeP2sh } from '../src/btc';
+import { decodeLegacyAddress, encodeP2pkh, encodeP2sh, hash160, publicKeyToP2pkh } from '../src/btc';
+import { generateKeyPair } from '../src/crypto/secp256k1';
 import { InputError } from '../src/errors';
-import { hexToBytes } from '../src/utils/bytes';
+import { bytesToHex, hexToBytes } from '../src/utils/bytes';
 
 describe('legacy base58check addresses', () => {
   it('reads the genesis block P2PKH address', () => {
@@ -35,8 +36,8 @@ describe('legacy base58check addresses', () => {
     const p2sh = encodeP2sh(hash, 'testnet');
     expect(p2pkh[0] === 'm' || p2pkh[0] === 'n').toBe(true);
     expect(p2sh[0]).toBe('2');
-    expect(decodeLegacyAddress(p2pkh)).toEqual({ network: 'testnet', type: 'p2pkh', program: bytesHex(hash) });
-    expect(decodeLegacyAddress(p2sh)).toEqual({ network: 'testnet', type: 'p2sh', program: bytesHex(hash) });
+    expect(decodeLegacyAddress(p2pkh)).toEqual({ network: 'testnet', type: 'p2pkh', program: bytesToHex(hash) });
+    expect(decodeLegacyAddress(p2sh)).toEqual({ network: 'testnet', type: 'p2sh', program: bytesToHex(hash) });
   });
 
   it('trims surrounding whitespace', () => {
@@ -66,6 +67,21 @@ describe('legacy base58check addresses', () => {
   });
 });
 
-function bytesHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
+describe('publicKeyToP2pkh', () => {
+  it('matches the well-known address of the generator point', () => {
+    const g = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
+    expect(publicKeyToP2pkh(g)).toBe('1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH');
+  });
+
+  it('hashes the compressed key, so decoding gives HASH160 back', () => {
+    const { publicKey } = generateKeyPair();
+    const out = decodeLegacyAddress(publicKeyToP2pkh(publicKey, 'testnet'));
+    expect(out).toEqual({ network: 'testnet', type: 'p2pkh', program: bytesToHex(hash160(publicKey)) });
+  });
+
+  it('accepts hex input and refuses an uncompressed key', () => {
+    const { publicKey } = generateKeyPair();
+    expect(publicKeyToP2pkh(bytesToHex(publicKey))).toBe(publicKeyToP2pkh(publicKey));
+    expect(() => publicKeyToP2pkh('04' + '11'.repeat(64))).toThrow(InputError);
+  });
+});
