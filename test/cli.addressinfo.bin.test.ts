@@ -31,6 +31,23 @@ describe.skipIf(!existsSync(built))('address-info command', () => {
     expect(res.stdout).toMatch(/mainnet/);
   });
 
+  it('reads a legacy address and prints it as JSON', () => {
+    const res = run('address-info', '--address', '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa', '--json');
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toEqual({
+      address: '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa',
+      network: 'mainnet',
+      type: 'p2pkh',
+      program: '62e907b15cbf27d5425399ebf6f0fb50ebb88f18',
+    });
+  });
+
+  it('exits non-zero on a legacy address with a bad checksum', () => {
+    const res = run('address-info', '--address', '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb');
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toMatch(/checksum/);
+  });
+
   it('needs --address', () => {
     const res = run('address-info');
     expect(res.status).not.toBe(0);

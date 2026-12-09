@@ -49,6 +49,8 @@ import {
   publicKeyToP2tr,
   publicKeyToP2wpkh,
   type BitcoinNetwork,
+  decodeLegacyAddress,
+  type DecodedLegacyAddress,
   type DecodedSegwitAddress,
 } from './btc/index.js';
 import {
@@ -537,15 +539,28 @@ export function runAddress(publicKeyHex: string, opts: AddressCommandOptions = {
   return { publicKey: normalizeHex(publicKeyHex), address, bitcoin, taproot, network };
 }
 
-export type AddressInfoResult = DecodedSegwitAddress & {
-  /** The address in lowercase, as it is normally written. */
-  address: string;
-};
+export type AddressInfoResult =
+  | (DecodedSegwitAddress & {
+      /** The address in lowercase, as it is normally written. */
+      address: string;
+    })
+  | (DecodedLegacyAddress & {
+      /** The address as given, without surrounding whitespace (base58 is case sensitive). */
+      address: string;
+    });
 
-/** Check a Bitcoin segwit address and say which script and network it is for. */
+/**
+ * Check a Bitcoin address and say which script and network it is for. Segwit
+ * addresses (`bc1`/`tb1`) are decoded as bech32 or bech32m; anything else is
+ * read as a legacy base58check P2PKH or P2SH address.
+ */
 export function runAddressInfo(address: string): AddressInfoResult {
-  const decoded = decodeSegwitAddress(address);
-  return { address: address.trim().toLowerCase(), ...decoded };
+  if (typeof address === 'string' && /^(bc|tb)1/i.test(address.trim())) {
+    const decoded = decodeSegwitAddress(address);
+    return { address: address.trim().toLowerCase(), ...decoded };
+  }
+  const decoded = decodeLegacyAddress(address);
+  return { address: address.trim(), ...decoded };
 }
 
 /** Watch-only listing: xpub in, EIP-55 addresses out, no secret. */
@@ -1769,7 +1784,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit hash-message --hex <hex> [--json]');
   console.error('  mpc-toolkit hash-typed --typed \'<json>\' [--json]');
   console.error('  mpc-toolkit address --pubkey <hex> [--chain ethereum|bitcoin|taproot] [--network mainnet|testnet] [--json]');
-  console.error('  mpc-toolkit address-info --address <bc1...|tb1...> [--json]');
+  console.error('  mpc-toolkit address-info --address <bc1...|tb1...|1...|3...> [--json]');
   console.error('  mpc-toolkit addresses --xpub <xpub> [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
   console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex>] [--yes] [--json]');
