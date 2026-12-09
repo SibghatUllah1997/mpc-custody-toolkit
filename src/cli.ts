@@ -46,6 +46,7 @@ import {
 } from './eip/index.js';
 import {
   decodeSegwitAddress,
+  publicKeyToP2pkh,
   publicKeyToP2tr,
   publicKeyToP2wpkh,
   type BitcoinNetwork,
@@ -503,8 +504,8 @@ export function runSigningPrompt(input: {
 }
 
 export type AddressCommandOptions = {
-  /** `ethereum` (default) keeps `address` as EIP-55; `bitcoin` uses P2WPKH; `taproot` uses P2TR. */
-  chain?: 'ethereum' | 'bitcoin' | 'taproot';
+  /** `ethereum` (default) keeps `address` as EIP-55; `bitcoin` uses P2WPKH; `taproot` uses P2TR; `legacy` uses P2PKH. */
+  chain?: 'ethereum' | 'bitcoin' | 'taproot' | 'legacy';
   /** Bitcoin network for the P2WPKH and P2TR addresses. Defaults to mainnet. */
   network?: BitcoinNetwork;
 };
@@ -514,6 +515,7 @@ export type AddressCommandResult = {
   address: string;
   bitcoin: string;
   taproot: string;
+  legacy: string;
   network: BitcoinNetwork;
 };
 
@@ -523,11 +525,12 @@ function parseBitcoinNetwork(raw: string | undefined): BitcoinNetwork {
   throw new InputError('invalid-range', '--network must be mainnet or testnet', 'network');
 }
 
-function parseAddressChain(raw: string | undefined): 'ethereum' | 'bitcoin' | 'taproot' {
+function parseAddressChain(raw: string | undefined): 'ethereum' | 'bitcoin' | 'taproot' | 'legacy' {
   if (raw === undefined || raw === 'ethereum' || raw === 'eth') return 'ethereum';
   if (raw === 'bitcoin' || raw === 'btc') return 'bitcoin';
   if (raw === 'taproot' || raw === 'p2tr') return 'taproot';
-  throw new InputError('invalid-range', '--chain must be ethereum, bitcoin, or taproot', 'chain');
+  if (raw === 'legacy' || raw === 'p2pkh') return 'legacy';
+  throw new InputError('invalid-range', '--chain must be ethereum, bitcoin, taproot, or legacy', 'chain');
 }
 
 export function runAddress(publicKeyHex: string, opts: AddressCommandOptions = {}): AddressCommandResult {
@@ -535,8 +538,10 @@ export function runAddress(publicKeyHex: string, opts: AddressCommandOptions = {
   const eth = publicKeyToAddress(publicKeyHex);
   const bitcoin = publicKeyToP2wpkh(publicKeyHex, network);
   const taproot = publicKeyToP2tr(publicKeyHex, network);
-  const address = opts.chain === 'bitcoin' ? bitcoin : opts.chain === 'taproot' ? taproot : eth;
-  return { publicKey: normalizeHex(publicKeyHex), address, bitcoin, taproot, network };
+  const legacy = publicKeyToP2pkh(publicKeyHex, network);
+  const byChain = { ethereum: eth, bitcoin, taproot, legacy };
+  const address = byChain[opts.chain ?? 'ethereum'];
+  return { publicKey: normalizeHex(publicKeyHex), address, bitcoin, taproot, legacy, network };
 }
 
 export type AddressInfoResult =
@@ -1783,7 +1788,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit hash-message --text <message> [--json]');
   console.error('  mpc-toolkit hash-message --hex <hex> [--json]');
   console.error('  mpc-toolkit hash-typed --typed \'<json>\' [--json]');
-  console.error('  mpc-toolkit address --pubkey <hex> [--chain ethereum|bitcoin|taproot] [--network mainnet|testnet] [--json]');
+  console.error('  mpc-toolkit address --pubkey <hex> [--chain ethereum|bitcoin|taproot|legacy] [--network mainnet|testnet] [--json]');
   console.error('  mpc-toolkit address-info --address <bc1...|tb1...|1...|3...> [--json]');
   console.error('  mpc-toolkit addresses --xpub <xpub> [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");

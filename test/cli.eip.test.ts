@@ -6,7 +6,7 @@ import {
   runHashTyped,
   runSigningPrompt,
 } from '../src/cli';
-import { publicKeyToP2tr, publicKeyToP2wpkh } from '../src/btc';
+import { publicKeyToP2pkh, publicKeyToP2tr, publicKeyToP2wpkh } from '../src/btc';
 import { generateKeyPair } from '../src/crypto/secp256k1';
 import { hashPersonalMessageText, publicKeyToAddress, typedDataDigestHex, type TypedData } from '../src/eip';
 import { InputError } from '../src/errors';
@@ -119,6 +119,18 @@ describe('CLI address', () => {
     expect(out.address).toBe(publicKeyToP2tr(publicKey, 'testnet'));
     expect(out.address.startsWith('tb1p')).toBe(true);
     expect(out.taproot).toBe(out.address);
+  });
+
+  it('lists a legacy P2PKH address and can print it as the main address', () => {
+    const pair = generateKeyPair();
+    const publicKey = bytesToHex(pair.publicKey);
+    const plain = runAddress(publicKey);
+    expect(plain.legacy).toBe(publicKeyToP2pkh(publicKey));
+    expect(plain.legacy.startsWith('1')).toBe(true);
+    const out = runAddress(publicKey, { chain: 'legacy', network: 'testnet' });
+    expect(out.address).toBe(publicKeyToP2pkh(publicKey, 'testnet'));
+    expect(['m', 'n']).toContain(out.address[0]);
+    expect(out.legacy).toBe(out.address);
   });
 });
 
