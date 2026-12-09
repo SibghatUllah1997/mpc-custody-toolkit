@@ -79,3 +79,4 @@ Focus: rolling spend caps so a vault cannot drip its budget out one allowed tran
 58. [x] Add a window headroom view so approvers can see what is left in each rolling spend cap. (2026‑12‑03)
 59. [x] Encode Bitcoin P2TR (bech32m) key-path taproot addresses from compressed public keys for signing prompts. (2026‑12‑07)
 60. [x] Decode and validate segwit addresses (bech32 / bech32m) and add an `address-info` command. (2026‑12‑08)
+61. [x] Support legacy base58check (P2PKH / P2SH) addresses in `address` and `address-info`. (2026‑12‑09)

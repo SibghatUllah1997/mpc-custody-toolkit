@@ -1,3 +1,9 @@
+## 2026-12-09
+
+- Legacy base58check addresses: `decodeLegacyAddress` checks the checksum and names the network and script type (P2PKH or P2SH), `encodeP2pkh` / `encodeP2sh` build them from a 20-byte hash, and `publicKeyToP2pkh` derives one from a compressed key.
+- `address-info` now accepts `1...` and `3...` addresses as well as `bc1` / `tb1` ones, and `address` also prints a `legacy` field and takes `--chain legacy`.
+- Roadmap item for legacy address support is marked done.
+
 ## 2026-12-08
 
 - `decodeSegwitAddress` reads native segwit addresses (BIP-173 / BIP-350) and checks the checksum variant for the witness version, mixed case, and program length. It names the script type (P2WPKH, P2WSH, P2TR, or unknown) and the network.

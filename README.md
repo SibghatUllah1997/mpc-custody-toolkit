@@ -49,7 +49,8 @@ npx mpc-toolkit spend-status --policy vault.json --file spends.jsonl
 npx mpc-toolkit hash-message --text 'Hello World' --json
 npx mpc-toolkit address --pubkey <hex> --json
 npx mpc-toolkit address --pubkey <hex> --chain taproot --network testnet --json
-npx mpc-toolkit address-info --address <bc1...> --json
+npx mpc-toolkit address --pubkey <hex> --chain legacy --json
+npx mpc-toolkit address-info --address <bc1... or 1... or 3...> --json
 npx mpc-toolkit addresses --xpub <xpub> --chain 0 --count 5 --json
 npx mpc-toolkit doctor --shares s1.json,s2.json --audit decisions.jsonl --spent-log spent.jsonl --queue queue.json --json
 npx mpc-toolkit prompt --text 'Hello World'
@@ -73,8 +74,8 @@ Notes:
 - Share files carry a checksum plus an HMAC-SHA256 integrity MAC; optional password encryption uses Argon2id (19 MiB, 2 passes) and AES-256-GCM. Older scrypt files still decrypt.
 - Encrypted export requires a strong passphrase and a matching confirmation. `recover-dry-run` validates backups and threshold without printing the reconstructed secret.
 - `rotate-shares` re-splits the same key into a fresh (k, n) set with a new set id, verifies the new files, then renames the old ones to `*.retired`.
-- `address` always lists the EIP-55, P2WPKH (`bc1q`), and key-path Taproot (`bc1p`) addresses of a key. `--chain` picks which one is printed as `address`, and `--network testnet` switches the Bitcoin ones to `tb1`. The Taproot output key follows BIP-341 with no script tree, as in BIP-86 wallets.
-- `address-info` checks a Bitcoin segwit address (BIP-173 / BIP-350) and prints its network, witness version, program and script type (P2WPKH, P2WSH, P2TR). Version 0 must be bech32, later versions bech32m, and mixed case or a bad checksum fails with a non-zero exit.
+- `address` always lists the EIP-55, P2WPKH (`bc1q`), key-path Taproot (`bc1p`), and legacy P2PKH (`1...`) addresses of a key. `--chain` (ethereum, bitcoin, taproot, or legacy) picks which one is printed as `address`, and `--network testnet` switches the Bitcoin ones to `tb1` / `m`/`n`. The Taproot output key follows BIP-341 with no script tree, as in BIP-86 wallets.
+- `address-info` checks a Bitcoin segwit address (BIP-173 / BIP-350) and prints its network, witness version, program and script type (P2WPKH, P2WSH, P2TR). Version 0 must be bech32, later versions bech32m, and mixed case or a bad checksum fails with a non-zero exit. Legacy base58check addresses (`1...` P2PKH, `3...` P2SH) are read too and report their network, type and 20-byte hash.
 - The library APIs in `src/` are the source of truth; the CLI is a thin wrapper.
 
 ## What’s here today
