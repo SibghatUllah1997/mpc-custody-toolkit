@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { runAddress, runAddressInfo } from '../src/cli';
-import { publicKeyToP2pkh } from '../src/btc';
+import { runAddress, runAddressInfo, runAddressMatch } from '../src/cli';
+import { publicKeyToP2pkh, publicKeyToP2shP2wpkh } from '../src/btc';
 import { generateKeyPair } from '../src/crypto/secp256k1';
 import { InputError } from '../src/errors';
 import { bytesToHex } from '../src/utils/bytes';
@@ -52,5 +52,38 @@ describe('CLI address info', () => {
 
   it('throws an InputError for a bad checksum', () => {
     expect(() => runAddressInfo('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5')).toThrow(InputError);
+  });
+});
+
+describe('CLI address match', () => {
+  const pair = generateKeyPair();
+  const publicKey = bytesToHex(pair.publicKey);
+
+  it('confirms each address that the address command prints for the key', () => {
+    const addrs = runAddress(publicKey);
+    for (const addr of [addrs.bitcoin, addrs.taproot, addrs.legacy]) {
+      expect(runAddressMatch(addr, publicKey)).toMatchObject({ matches: true, address: addr, publicKey });
+    }
+  });
+
+  it('confirms the wrapped segwit address and lowercases a segwit one', () => {
+    expect(runAddressMatch(publicKeyToP2shP2wpkh(publicKey), publicKey)).toMatchObject({
+      matches: true,
+      type: 'p2sh-p2wpkh',
+    });
+    const upper = runAddress(publicKey).bitcoin.toUpperCase();
+    expect(runAddressMatch(upper, publicKey).address).toBe(upper.toLowerCase());
+  });
+
+  it('reports a different key with a reason instead of throwing', () => {
+    const other = bytesToHex(generateKeyPair().publicKey);
+    const out = runAddressMatch(runAddress(publicKey).bitcoin, other);
+    expect(out.matches).toBe(false);
+    expect(out.reason).toMatch(/does not belong/);
+  });
+
+  it('throws an InputError for a malformed address or key', () => {
+    expect(() => runAddressMatch('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5', publicKey)).toThrow(InputError);
+    expect(() => runAddressMatch(runAddress(publicKey).bitcoin, 'zz')).toThrow(InputError);
   });
 });

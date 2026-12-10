@@ -45,10 +45,12 @@ import {
   type TypedData,
 } from './eip/index.js';
 import {
+  addressMatchesPublicKey,
   decodeSegwitAddress,
   publicKeyToP2pkh,
   publicKeyToP2tr,
   publicKeyToP2wpkh,
+  type AddressKeyMatch,
   type BitcoinNetwork,
   decodeLegacyAddress,
   type DecodedLegacyAddress,
@@ -566,6 +568,26 @@ export function runAddressInfo(address: string): AddressInfoResult {
   }
   const decoded = decodeLegacyAddress(address);
   return { address: address.trim(), ...decoded };
+}
+
+export type AddressMatchResult = AddressKeyMatch & {
+  /** The address as given, trimmed (segwit addresses are lowercased). */
+  address: string;
+  publicKey: string;
+};
+
+/**
+ * Check that an address is one a compressed public key produces, so an
+ * approver can confirm a payout address belongs to the expected signer key.
+ */
+export function runAddressMatch(address: string, publicKeyHex: string): AddressMatchResult {
+  const result = addressMatchesPublicKey(address, publicKeyHex);
+  const text = address.trim();
+  return {
+    address: /^(bc|tb)1/i.test(text) ? text.toLowerCase() : text,
+    publicKey: normalizeHex(publicKeyHex),
+    ...result,
+  };
 }
 
 /** Watch-only listing: xpub in, EIP-55 addresses out, no secret. */
