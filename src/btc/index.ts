@@ -30,3 +30,8 @@ export {
   type DecodedLegacyAddress,
   type LegacyAddressType,
 } from './legacy.js';
+export {
+  addressMatchesPublicKey,
+  type AddressKeyMatch,
+  type MatchedAddressType,
+} from './match.js';

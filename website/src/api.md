@@ -11,7 +11,7 @@ Everything below is reachable from the package root, e.g.
 | [Airgap](#airgap) | 41 |
 | [Audit](#audit) | 27 |
 | [Bench](#bench) | 15 |
-| [Btc](#btc) | 24 |
+| [Btc](#btc) | 27 |
 | [Docs](#docs) | 21 |
 | [Doctor](#doctor) | 10 |
 | [Ecdsa](#ecdsa) | 5 |
@@ -162,6 +162,8 @@ Everything below is reachable from the package root, e.g.
 
 | Name | Kind | Signature | Summary |
 | --- | --- | --- | --- |
+| `AddressKeyMatch` | type | `{ matches: boolean; network: BitcoinNetwork; type: MatchedAddressType; reason?: string; }` |  |
+| `addressMatchesPublicKey` | function | `(address: string, publicKey: string \| Uint8Array<ArrayBufferLike>): AddressKeyMatch` | Check whether a Bitcoin address belongs to a compressed public key. |
 | `BITCOIN_HRP` | const | `Readonly<Record<BitcoinNetwork, 'bc' \| 'tb'>>` | Bech32 human-readable parts for the supported networks. |
 | `BitcoinNetwork` | type | `'mainnet' \| 'testnet'` | Bitcoin networks this encoder can name. |
 | `DecodedLegacyAddress` | type | `{ network: BitcoinNetwork; type: LegacyAddressType; program: string; }` |  |
@@ -176,6 +178,7 @@ Everything below is reachable from the package root, e.g.
 | `LEGACY_HASH_BYTES` | const | `20` | Length of the HASH160 that P2PKH and P2SH addresses carry. |
 | `LEGACY_VERSION_BYTE` | const | `Readonly<Record<BitcoinNetwork, Readonly<Record<LegacyAddressType, number>>>>` | Base58check version bytes for each network and script type. |
 | `LegacyAddressType` | type | `'p2pkh' \| 'p2sh'` | Script types the old base58check addresses can name. |
+| `MatchedAddressType` | type | `'p2pkh' \| 'p2sh-p2wpkh' \| 'p2sh' \| 'p2wpkh' \| 'p2wsh' \| 'p2tr' \| 'witness-unknown'` | What a match check can say about an address. |
 | `P2TR_PROGRAM_BYTES` | const | `32` | Length of an x-only public key and of a taproot witness program. |
 | `P2TR_WITNESS_VERSION` | const | `1` | Witness version 1, as used by taproot outputs. |
 | `P2WPKH_PROGRAM_BYTES` | const | `20` | HASH160 (RIPEMD-160 of SHA-256) length used by P2WPKH witness programs. |
