@@ -1,3 +1,9 @@
+## 2026-12-10
+
+- `publicKeyToP2shP2wpkh` builds the wrapped segwit (BIP-49) address of a compressed key, and `addressMatchesPublicKey` checks whether any P2PKH, P2SH-P2WPKH, P2WPKH or P2TR address belongs to a key. Script hashes such as P2WSH never match because a key cannot produce them.
+- New `address-match --address <addr> --pubkey <hex>` command (and `runAddressMatch`) prints the result, exits 1 with a reason when the address is another key's, and treats a bad checksum as an error.
+- Roadmap item for address matching is marked done.
+
 ## 2026-12-09
 
 - Legacy base58check addresses: `decodeLegacyAddress` checks the checksum and names the network and script type (P2PKH or P2SH), `encodeP2pkh` / `encodeP2sh` build them from a 20-byte hash, and `publicKeyToP2pkh` derives one from a compressed key.
