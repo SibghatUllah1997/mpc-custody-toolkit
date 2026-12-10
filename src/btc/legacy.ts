@@ -95,3 +95,19 @@ export function decodeLegacyAddress(address: string): DecodedLegacyAddress {
   }
   throw new InputError('invalid-range', `unsupported address version byte: ${version}`, 'address');
 }
+
+/**
+ * Wrapped segwit (P2SH-P2WPKH, BIP-49) address of a compressed public key.
+ * The redeem script is `0x00 0x14 <HASH160(pubkey)>` and the address is the
+ * base58check of the HASH160 of that script.
+ */
+export function publicKeyToP2shP2wpkh(
+  publicKey: string | Uint8Array,
+  network: BitcoinNetwork = 'mainnet'
+): string {
+  const redeemScript = new Uint8Array(2 + LEGACY_HASH_BYTES);
+  redeemScript[0] = 0x00;
+  redeemScript[1] = LEGACY_HASH_BYTES;
+  redeemScript.set(hash160(compressedPublicKey(publicKey)), 2);
+  return encodeP2sh(hash160(redeemScript), network);
+}
