@@ -1855,6 +1855,8 @@ function printUsage(): void {
   console.error('  mpc-toolkit address-info --address <bc1...|tb1...|1...|3...> [--json]');
   console.error('  mpc-toolkit address-match --address <addr> --pubkey <hex> [--json]');
   console.error('  mpc-toolkit addresses --xpub <xpub> [--start 0] [--count 20] [--chain 0|1] [--json]');
+  console.error('  mpc-toolkit btc-addresses --xpub <xpub> --kind p2pkh|p2sh-p2wpkh|p2wpkh|p2tr [--network mainnet|testnet] [--start 0] [--count 20] [--chain 0|1] [--json]');
+  console.error('  mpc-toolkit address-find --xpub <xpub> --address <addr> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
   console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex>] [--yes] [--json]');
   console.error('  mpc-toolkit airgap-verify --request <file> --response <file> [--json]');
@@ -2086,6 +2088,29 @@ async function main() {
     const count = optionalFlagInt(args, 'count');
     const chain = optionalFlagInt(args, 'chain');
     console.log(emitCliResult(runAddresses({ xpub, start, count, chain }), args));
+    return;
+  }
+
+  if (cmd === 'btc-addresses') {
+    const xpub = requireFlagString(args, 'xpub', { message: 'btc-addresses requires --xpub <key>' });
+    const kind = parseBtcWatchKind(optionalFlagString(args, 'kind'));
+    const network = parseBitcoinNetwork(optionalFlagString(args, 'network'));
+    const start = optionalFlagInt(args, 'start');
+    const count = optionalFlagInt(args, 'count');
+    const chain = optionalFlagInt(args, 'chain');
+    console.log(emitCliResult(runBtcAddresses({ xpub, kind, network, start, count, chain }), args));
+    return;
+  }
+
+  if (cmd === 'address-find') {
+    const xpub = requireFlagString(args, 'xpub', { message: 'address-find requires --xpub <key>' });
+    const address = requireFlagString(args, 'address', { message: 'address-find requires --address <addr>' });
+    const chainRaw = optionalFlagString(args, 'chain');
+    const start = optionalFlagInt(args, 'start');
+    const limit = optionalFlagInt(args, 'limit');
+    const out = runAddressFind({ xpub, address, chain: parseFindChain(chainRaw), start, limit });
+    console.log(emitCliResult(out, args));
+    if (!out.found) process.exitCode = 1;
     return;
   }
 
