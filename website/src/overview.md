@@ -53,6 +53,8 @@ npx mpc-toolkit address --pubkey <hex> --chain legacy --json
 npx mpc-toolkit address-info --address <bc1... or 1... or 3...> --json
 npx mpc-toolkit address-match --address <addr> --pubkey <hex> --json
 npx mpc-toolkit addresses --xpub <xpub> --chain 0 --count 5 --json
+npx mpc-toolkit btc-addresses --xpub <xpub> --kind p2wpkh --chain 0 --count 5 --json
+npx mpc-toolkit address-find --xpub <xpub> --address <addr> --chain both --json
 npx mpc-toolkit doctor --shares s1.json,s2.json --audit decisions.jsonl --spent-log spent.jsonl --queue queue.json --json
 npx mpc-toolkit prompt --text 'Hello World'
 npx mpc-toolkit airgap-request --pubkey <hex> --from aa11 --to bb22 --value 250 --ttl 1h --out req.json
@@ -78,6 +80,7 @@ Notes:
 - `address` always lists the EIP-55, P2WPKH (`bc1q`), key-path Taproot (`bc1p`), and legacy P2PKH (`1...`) addresses of a key. `--chain` (ethereum, bitcoin, taproot, or legacy) picks which one is printed as `address`, and `--network testnet` switches the Bitcoin ones to `tb1` / `m`/`n`. The Taproot output key follows BIP-341 with no script tree, as in BIP-86 wallets.
 - `address-info` checks a Bitcoin segwit address (BIP-173 / BIP-350) and prints its network, witness version, program and script type (P2WPKH, P2WSH, P2TR). Version 0 must be bech32, later versions bech32m, and mixed case or a bad checksum fails with a non-zero exit. Legacy base58check addresses (`1...` P2PKH, `3...` P2SH) are read too and report their network, type and 20-byte hash.
 - `address-match` answers one question: does this address belong to this key? It decodes the address (so a bad checksum is an error, not a no) and compares it with what the compressed public key produces for that script type: P2PKH and P2WPKH from HASH160, Taproot from the BIP-86 output key, and a `3...` address as wrapped P2WPKH (BIP-49). It exits 0 on a match and 1 with a `reason` when it does not. P2WSH and other script hashes cannot be derived from a key, so they never match.
+- `btc-addresses` lists Bitcoin addresses under an xpub without the secret. `--kind` picks the form: `p2pkh` (BIP-44), `p2sh-p2wpkh` (BIP-49), `p2wpkh` (BIP-84) or `p2tr` (BIP-86); `--chain 0|1` is for account xpubs, `--network testnet` switches the prefix. `address-find` goes the other way: it tries the first `--limit` indexes (default 100) of chain 0, 1 or `both` and prints the path of the one that produces `--address`, or exits 1 if none does.
 - The library APIs in `src/` are the source of truth; the CLI is a thin wrapper.
 
 ## What’s here today

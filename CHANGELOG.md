@@ -1,3 +1,9 @@
+## 2026-12-11
+
+- `listBtcWatchAddresses` turns an xpub into P2PKH, P2SH-P2WPKH, P2WPKH or P2TR addresses (BIP-44, 49, 84 and 86 accounts), checked against the published abandon-mnemonic test vectors. `findBtcAddress` scans chains 0 and 1 for the index that produces a given address.
+- New `btc-addresses --xpub <xpub> --kind <form>` and `address-find --xpub <xpub> --address <addr>` commands; `address-find` exits 1 when the address is not in the scanned range.
+- Roadmap item for Bitcoin watch-only listing and lookup is marked done.
+
 ## 2026-12-10
 
 - `publicKeyToP2shP2wpkh` builds the wrapped segwit (BIP-49) address of a compressed key, and `addressMatchesPublicKey` checks whether any P2PKH, P2SH-P2WPKH, P2WPKH or P2TR address belongs to a key. Script hashes such as P2WSH never match because a key cannot produce them.
