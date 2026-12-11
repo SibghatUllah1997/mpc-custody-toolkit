@@ -19,7 +19,7 @@ Everything below is reachable from the package root, e.g.
 | [Errors](#errors) | 5 |
 | [Examples](#examples) | 5 |
 | [Foundation](#foundation) | 8 |
-| [Hd](#hd) | 27 |
+| [Hd](#hd) | 32 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
 | [Policy](#policy) | 118 |
@@ -319,6 +319,7 @@ Everything below is reachable from the package root, e.g.
 | `BtcWatchAddressList` | type | `{ kind: BtcWatchKind; network: BitcoinNetwork; start: number; count: number; chain?: number; addresses: BtcWatchAddress[]; }` |  |
 | `BtcWatchKind` | type | `(typeof BTC_WATCH_KINDS)[number]` |  |
 | `BtcWatchListOptions` | type | `{ xpub: string; kind: BtcWatchKind; network?: BitcoinNetwork; start?: number; count?: number; chain?: number; }` |  |
+| `DEFAULT_FIND_LIMIT` | const | `100` | Default and hard cap for how many indexes are tried per chain. |
 | `DEFAULT_PATH` | const | `'m/44\\'/60\\'/0\\'/0/0'` | BIP-44 Ethereum account 0, external chain, first address. |
 | `DEFAULT_WATCH_COUNT` | const | `20` | Default number of addresses listed when `count` is omitted. |
 | `DerivedKey` | type | `{ path: string; privateKey: Uint8Array; publicKey: Uint8Array; xpub: string; masterFingerprint: string; }` |  |
@@ -326,11 +327,15 @@ Everything below is reachable from the package root, e.g.
 | `deriveFromMnemonic` | function | `(opts: DeriveOptions): DerivedKey` | Mnemonic (+ optional passphrase) → seed → BIP-32 key at `path`. |
 | `deriveFromSeed` | function | `(seed: Uint8Array<ArrayBufferLike>, path?: string): DerivedKey` | Derive one BIP-32 node from a 64-byte (or 16..64-byte) seed. |
 | `DeriveOptions` | type | `{ mnemonic: string; passphrase?: string; path?: string; }` |  |
+| `findBtcAddress` | function | `(opts: FindBtcAddressOptions): FindBtcAddressResult` | Scan an xpub's children for an address; the first hit wins. |
+| `FindBtcAddressOptions` | type | `{ xpub: string; address: string; chain?: 0 \| 1 \| 'both'; start?: number; limit?: number; }` |  |
+| `FindBtcAddressResult` | type | `{ found: boolean; scanned: number; network?: BitcoinNetwork; type?: MatchedAddressType; chain?: number; index?: number; path?: string; publicKey?: string; }` |  |
 | `generateMnemonic` | function | `(words?: MnemonicWords): string` | A new English BIP-39 mnemonic from the platform CSPRNG. |
 | `isBtcWatchKind` | function | `(value: unknown): value is 'p2pkh' \| 'p2sh-p2wpkh' \| 'p2wpkh' \| 'p2tr'` |  |
 | `isValidMnemonic` | function | `(mnemonic: string): boolean` | True when every word is in the English list and the checksum matches. |
 | `listBtcWatchAddresses` | function | `(opts: BtcWatchListOptions): BtcWatchAddressList` | List Bitcoin addresses under an xpub. |
 | `listWatchAddresses` | function | `(opts: WatchListOptions): WatchAddressList` | List Ethereum addresses under an xpub without the corresponding secret. |
+| `MAX_FIND_LIMIT` | const | `1000` |  |
 | `MAX_WATCH_COUNT` | const | `100` | Cap so a caller cannot ask the watch-only lister for an unbounded range. |
 | `mnemonicToSeed` | function | `(mnemonic: string, passphrase?: string): Uint8Array<ArrayBufferLike>` | 64-byte BIP-39 seed (PBKDF2-HMAC-SHA512, 2048 rounds) after validating the mnemonic. |
 | `MnemonicWords` | type | `12 \| 24` | BIP-39 English mnemonics of 12 or 24 words (128 or 256 bits of entropy). |

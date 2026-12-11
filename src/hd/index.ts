@@ -18,3 +18,5 @@ export {
 } from './watch.js';
 export type { BtcWatchAddress, BtcWatchAddressList, BtcWatchKind, BtcWatchListOptions } from './watchBtc.js';
 export { BTC_WATCH_KINDS, btcAddressForKind, isBtcWatchKind, listBtcWatchAddresses } from './watchBtc.js';
+export type { FindBtcAddressOptions, FindBtcAddressResult } from './findBtc.js';
+export { DEFAULT_FIND_LIMIT, MAX_FIND_LIMIT, findBtcAddress } from './findBtc.js';
