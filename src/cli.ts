@@ -14,6 +14,15 @@ import {
   derivedKeyToHex,
   generateMnemonic,
   listWatchAddresses,
+  listBtcWatchAddresses,
+  findBtcAddress,
+  isBtcWatchKind,
+  BTC_WATCH_KINDS,
+  type BtcWatchAddressList,
+  type BtcWatchKind,
+  type BtcWatchListOptions,
+  type FindBtcAddressOptions,
+  type FindBtcAddressResult,
   type MnemonicWords,
   type WatchAddressList,
   type WatchListOptions,
@@ -593,6 +602,38 @@ export function runAddressMatch(address: string, publicKeyHex: string): AddressM
 /** Watch-only listing: xpub in, EIP-55 addresses out, no secret. */
 export function runAddresses(opts: WatchListOptions): WatchAddressList {
   return listWatchAddresses(opts);
+}
+
+/** Read `--kind` for the Bitcoin watch commands. */
+export function parseBtcWatchKind(raw: string | undefined): BtcWatchKind {
+  if (raw === undefined) {
+    throw new InputError('missing-value', `--kind is required (${BTC_WATCH_KINDS.join(', ')})`, 'kind');
+  }
+  if (!isBtcWatchKind(raw)) {
+    throw new InputError('invalid-type', `--kind must be one of ${BTC_WATCH_KINDS.join(', ')}`, 'kind');
+  }
+  return raw;
+}
+
+/** Read `--chain` for address-find: 0, 1 or both. */
+export function parseFindChain(raw: number | string | undefined): 0 | 1 | 'both' | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === 'both') return 'both';
+  if (raw === 0 || raw === '0') return 0;
+  if (raw === 1 || raw === '1') return 1;
+  throw new InputError('invalid-range', '--chain must be 0, 1 or both', 'chain');
+}
+
+/** Watch-only Bitcoin listing: xpub in, addresses of one script type out. */
+export function runBtcAddresses(opts: BtcWatchListOptions): BtcWatchAddressList {
+  return listBtcWatchAddresses(opts);
+}
+
+/** Look for an address among an xpub's children; the result says where it was found, if at all. */
+export function runAddressFind(opts: FindBtcAddressOptions): FindBtcAddressResult & { address: string } {
+  const result = findBtcAddress(opts);
+  const text = opts.address.trim();
+  return { address: /^(bc|tb)1/i.test(text) ? text.toLowerCase() : text, ...result };
 }
 
 export function parseShareIndexList(raw: string | undefined): number[] | undefined {
