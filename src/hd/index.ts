@@ -16,3 +16,5 @@ export {
   listWatchAddresses,
   parseXpub,
 } from './watch.js';
+export type { BtcWatchAddress, BtcWatchAddressList, BtcWatchKind, BtcWatchListOptions } from './watchBtc.js';
+export { BTC_WATCH_KINDS, btcAddressForKind, isBtcWatchKind, listBtcWatchAddresses } from './watchBtc.js';

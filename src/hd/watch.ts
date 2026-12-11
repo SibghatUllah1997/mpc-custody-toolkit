@@ -54,7 +54,7 @@ function fingerprintHex(n: number): string {
   return n.toString(16).padStart(8, '0');
 }
 
-function assertIntInRange(value: unknown, field: string, min: number, max: number): number {
+export function assertIntInRange(value: unknown, field: string, min: number, max: number): number {
   if (typeof value !== 'number' || !Number.isInteger(value)) {
     throw new InputError('invalid-integer', `${field} must be an integer`, field);
   }
@@ -90,7 +90,7 @@ export function parseXpub(xpub: string): HDKey {
   return node;
 }
 
-function derivePublicChild(node: HDKey, index: number, field: string): HDKey {
+export function derivePublicChild(node: HDKey, index: number, field: string): HDKey {
   if (index >= HARDENED) {
     throw new InputError('invalid-range', `${field} must be a non-hardened index below 2^31`, field);
   }
