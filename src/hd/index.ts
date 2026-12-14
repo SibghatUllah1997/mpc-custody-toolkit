@@ -20,3 +20,5 @@ export type { BtcWatchAddress, BtcWatchAddressList, BtcWatchKind, BtcWatchListOp
 export { BTC_WATCH_KINDS, btcAddressForKind, isBtcWatchKind, listBtcWatchAddresses } from './watchBtc.js';
 export type { FindBtcAddressOptions, FindBtcAddressResult } from './findBtc.js';
 export { DEFAULT_FIND_LIMIT, MAX_FIND_LIMIT, findBtcAddress } from './findBtc.js';
+export type { OwnedCheckOptions, OwnedCheckEntry, OwnedCheckResult } from './ownerCheck.js';
+export { MAX_OWNED_CHECK, checkOwnedAddresses } from './ownerCheck.js';

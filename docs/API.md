@@ -19,7 +19,7 @@ Everything below is reachable from the package root, e.g.
 | [Errors](#errors) | 5 |
 | [Examples](#examples) | 5 |
 | [Foundation](#foundation) | 8 |
-| [Hd](#hd) | 32 |
+| [Hd](#hd) | 37 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
 | [Policy](#policy) | 118 |
@@ -319,6 +319,7 @@ Everything below is reachable from the package root, e.g.
 | `BtcWatchAddressList` | type | `{ kind: BtcWatchKind; network: BitcoinNetwork; start: number; count: number; chain?: number; addresses: BtcWatchAddress[]; }` |  |
 | `BtcWatchKind` | type | `(typeof BTC_WATCH_KINDS)[number]` |  |
 | `BtcWatchListOptions` | type | `{ xpub: string; kind: BtcWatchKind; network?: BitcoinNetwork; start?: number; count?: number; chain?: number; }` |  |
+| `checkOwnedAddresses` | function | `(opts: OwnedCheckOptions): OwnedCheckResult` | Run findBtcAddress for every address and count the outcomes. |
 | `DEFAULT_FIND_LIMIT` | const | `100` | Default and hard cap for how many indexes are tried per chain. |
 | `DEFAULT_PATH` | const | `'m/44\\'/60\\'/0\\'/0/0'` | BIP-44 Ethereum account 0, external chain, first address. |
 | `DEFAULT_WATCH_COUNT` | const | `20` | Default number of addresses listed when `count` is omitted. |
@@ -336,10 +337,14 @@ Everything below is reachable from the package root, e.g.
 | `listBtcWatchAddresses` | function | `(opts: BtcWatchListOptions): BtcWatchAddressList` | List Bitcoin addresses under an xpub. |
 | `listWatchAddresses` | function | `(opts: WatchListOptions): WatchAddressList` | List Ethereum addresses under an xpub without the corresponding secret. |
 | `MAX_FIND_LIMIT` | const | `1000` |  |
+| `MAX_OWNED_CHECK` | const | `500` | Most addresses one ownership check will look at. |
 | `MAX_WATCH_COUNT` | const | `100` | Cap so a caller cannot ask the watch-only lister for an unbounded range. |
 | `mnemonicToSeed` | function | `(mnemonic: string, passphrase?: string): Uint8Array<ArrayBufferLike>` | 64-byte BIP-39 seed (PBKDF2-HMAC-SHA512, 2048 rounds) after validating the mnemonic. |
 | `MnemonicWords` | type | `12 \| 24` | BIP-39 English mnemonics of 12 or 24 words (128 or 256 bits of entropy). |
 | `normalizeMnemonic` | function | `(mnemonic: string): string` | Words separated by single spaces, NFKD-normalized, lower case. |
+| `OwnedCheckEntry` | type | `{ address: string; status: 'owned' \| 'foreign' \| 'invalid'; chain?: number; index?: number; path?: string; type?: string; reason?: string; }` |  |
+| `OwnedCheckOptions` | type | `Omit<FindBtcAddressOptions, 'address'> & { addresses: readonly string[]; }` |  |
+| `OwnedCheckResult` | type | `{ owned: number; foreign: number; invalid: number; entries: OwnedCheckEntry[]; }` |  |
 | `parsePath` | function | `(path: string): { indexes: number[]; canonical: string; }` | Parse a BIP-32 path into child indexes (hardened ones offset by 2^31) and return it in canonical form with `'` for hardened steps. |
 | `parseXpub` | function | `(xpub: string): HDKey` | Parse a BIP-32 xpub and refuse anything that carries a private key. |
 | `WatchAddress` | type | `{ index: number; path: string; publicKey: string; address: string; }` |  |
