@@ -1877,6 +1877,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit addresses --xpub <xpub> [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error('  mpc-toolkit btc-addresses --xpub <xpub> --kind p2pkh|p2sh-p2wpkh|p2wpkh|p2tr [--network mainnet|testnet] [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error('  mpc-toolkit address-find --xpub <xpub> --address <addr> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
+  console.error('  mpc-toolkit address-owned --xpub <xpub> --addresses <a,b,...> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
   console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex>] [--yes] [--json]');
   console.error('  mpc-toolkit airgap-verify --request <file> --response <file> [--json]');
@@ -2119,6 +2120,26 @@ async function main() {
     const count = optionalFlagInt(args, 'count');
     const chain = optionalFlagInt(args, 'chain');
     console.log(emitCliResult(runBtcAddresses({ xpub, kind, network, start, count, chain }), args));
+    return;
+  }
+
+  if (cmd === 'address-owned') {
+    const xpub = requireFlagString(args, 'xpub', { message: 'address-owned requires --xpub <key>' });
+    const list = requireFlagString(args, 'addresses', {
+      message: 'address-owned requires --addresses <a,b,...>',
+    });
+    const chainRaw = optionalFlagString(args, 'chain');
+    const start = optionalFlagInt(args, 'start');
+    const limit = optionalFlagInt(args, 'limit');
+    const out = runOwnedCheck({
+      xpub,
+      addresses: parseAddressList(list),
+      chain: parseFindChain(chainRaw),
+      start,
+      limit,
+    });
+    console.log(emitCliResult(out, args));
+    if (out.foreign > 0 || out.invalid > 0) process.exitCode = 1;
     return;
   }
 
