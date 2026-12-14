@@ -16,6 +16,9 @@ import {
   listWatchAddresses,
   listBtcWatchAddresses,
   findBtcAddress,
+  checkOwnedAddresses,
+  type OwnedCheckOptions,
+  type OwnedCheckResult,
   isBtcWatchKind,
   BTC_WATCH_KINDS,
   type BtcWatchAddressList,
@@ -634,6 +637,23 @@ export function runAddressFind(opts: FindBtcAddressOptions): FindBtcAddressResul
   const result = findBtcAddress(opts);
   const text = opts.address.trim();
   return { address: /^(bc|tb)1/i.test(text) ? text.toLowerCase() : text, ...result };
+}
+
+/** Split a comma or whitespace separated list of addresses, dropping blanks. */
+export function parseAddressList(raw: string): string[] {
+  if (typeof raw !== 'string') {
+    throw new InputError('invalid-type', '--addresses must be a comma-separated list', 'addresses');
+  }
+  const items = raw.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+  if (items.length === 0) {
+    throw new InputError('missing-value', '--addresses needs at least one address', 'addresses');
+  }
+  return items;
+}
+
+/** Check several addresses against an xpub in one go. */
+export function runOwnedCheck(opts: OwnedCheckOptions): OwnedCheckResult {
+  return checkOwnedAddresses(opts);
 }
 
 export function parseShareIndexList(raw: string | undefined): number[] | undefined {
