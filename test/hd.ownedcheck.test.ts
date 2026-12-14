@@ -49,3 +49,40 @@ describe('checkOwnedAddresses', () => {
     expect(() => checkOwnedAddresses({ xpub: bip84, addresses: ['bad'], limit: 0 })).toThrow(InputError);
   });
 });
+
+describe('checkOwnedAddresses across address forms', () => {
+  function xpubAt(path: string): string {
+    return HDKey.fromMasterSeed(mnemonicToSeedSync(ABANDON)).derive(path).publicExtendedKey;
+  }
+
+  it('recognises legacy, wrapped segwit and taproot addresses of the xpub', () => {
+    const legacy = checkOwnedAddresses({ xpub: xpubAt("m/44'/0'/0'"), addresses: ['1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA'], chain: 0 });
+    expect(legacy.entries[0]).toMatchObject({ status: 'owned', type: 'p2pkh', path: '0/0' });
+    const wrapped = checkOwnedAddresses({ xpub: xpubAt("m/49'/0'/0'"), addresses: ['37VucYSaXLCAsxYyAPfbSi9eh4iEcbShgf'], chain: 0 });
+    expect(wrapped.entries[0]).toMatchObject({ status: 'owned', type: 'p2sh-p2wpkh' });
+    const taproot = checkOwnedAddresses({
+      xpub: xpubAt("m/86'/0'/0'"),
+      addresses: ['bc1p4qhjn9zdvkux4e44uhx8tc55attvtyu358kutcqkudyccelu0was9fqzwh'],
+      chain: 0,
+    });
+    expect(taproot.entries[0]).toMatchObject({ status: 'owned', type: 'p2tr', index: 1 });
+  });
+
+  it('honours start, so an address before the start index counts as foreign', () => {
+    const out = checkOwnedAddresses({ xpub: bip84, addresses: [recv0, recv1], chain: 0, start: 1, limit: 5 });
+    expect(out.entries.map((e) => e.status)).toEqual(['foreign', 'owned']);
+  });
+
+  it('reports a repeated address once per time it appears', () => {
+    const out = checkOwnedAddresses({ xpub: bip84, addresses: [recv0, recv0], chain: 0 });
+    expect(out.owned).toBe(2);
+    expect(out.entries).toHaveLength(2);
+  });
+
+  it('marks script-hash addresses as foreign rather than invalid', () => {
+    const p2wsh = 'bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3';
+    const out = checkOwnedAddresses({ xpub: bip84, addresses: [p2wsh], chain: 'both' });
+    expect(out.entries[0].status).toBe('foreign');
+  });
+});
+
