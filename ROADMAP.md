@@ -82,3 +82,4 @@ Focus: rolling spend caps so a vault cannot drip its budget out one allowed tran
 61. [x] Support legacy base58check (P2PKH / P2SH) addresses in `address` and `address-info`. (2026‑12‑09)
 62. [x] Add `address-match` to check that a Bitcoin address belongs to a public key, including wrapped segwit (P2SH-P2WPKH). (2026‑12‑10)
 63. [x] List Bitcoin addresses from an xpub (BIP-44/49/84/86 forms) and add `address-find` to locate an address's path. (2026‑12‑11)
+64. [x] Add `address-owned` to check a batch of Bitcoin addresses against an xpub and report which ones it owns. (2026‑12‑14)

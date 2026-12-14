@@ -1,3 +1,9 @@
+## 2026-12-14
+
+- `checkOwnedAddresses` runs the xpub lookup for a list of up to 500 Bitcoin addresses and marks each one `owned` (with chain, index, path and type), `foreign` or `invalid`, with a count of each. Bad xpub, chain or limit options are reported as errors, not as invalid addresses.
+- New `address-owned --xpub <xpub> --addresses <a,b,...>` command. It exits 1 when any address is foreign or invalid, so a payout list can be checked before funds move.
+- Roadmap item for batch ownership checks is marked done.
+
 ## 2026-12-11
 
 - `listBtcWatchAddresses` turns an xpub into P2PKH, P2SH-P2WPKH, P2WPKH or P2TR addresses (BIP-44, 49, 84 and 86 accounts), checked against the published abandon-mnemonic test vectors. `findBtcAddress` scans chains 0 and 1 for the index that produces a given address.
