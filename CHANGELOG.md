@@ -1,3 +1,9 @@
+## 2026-12-15
+
+- Watch-only commands accept SLIP-132 ypub/zpub keys (and the testnet upub/vpub forms) and infer the script type from the prefix, so `--kind` can be omitted.
+- `descriptor --xpub` writes a BIP-380 output descriptor with a checksum, always using a BIP-32 xpub inside the string.
+- Roadmap items for SLIP-132 keys and output descriptors are marked done.
+
 ## 2026-12-14
 
 - `checkOwnedAddresses` runs the xpub lookup for a list of up to 500 Bitcoin addresses and marks each one `owned` (with chain, index, path and type), `foreign` or `invalid`, with a count of each. Bad xpub, chain or limit options are reported as errors, not as invalid addresses.

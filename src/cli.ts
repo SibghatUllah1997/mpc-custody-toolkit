@@ -22,7 +22,10 @@ import {
   isBtcWatchKind,
   BTC_WATCH_KINDS,
   decodeExtendedPublicKey,
+  encodeOutputDescriptor,
   type BtcWatchAddressList,
+  type OutputDescriptor,
+  type OutputDescriptorOptions,
   type BtcWatchKind,
   type BtcWatchListOptions,
   type FindBtcAddressOptions,
@@ -655,6 +658,11 @@ export function parseAddressList(raw: string): string[] {
 /** Check several addresses against an xpub in one go. */
 export function runOwnedCheck(opts: OwnedCheckOptions): OwnedCheckResult {
   return checkOwnedAddresses(opts);
+}
+
+/** BIP-380 output descriptor for one script type under an xpub. */
+export function runDescriptor(opts: OutputDescriptorOptions): OutputDescriptor {
+  return encodeOutputDescriptor(opts);
 }
 
 export function parseShareIndexList(raw: string | undefined): number[] | undefined {
@@ -1879,6 +1887,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit btc-addresses --xpub <xpub|zpub|ypub> [--kind p2pkh|p2sh-p2wpkh|p2wpkh|p2tr] [--network mainnet|testnet] [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error('  mpc-toolkit address-find --xpub <xpub> --address <addr> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
   console.error('  mpc-toolkit address-owned --xpub <xpub> --addresses <a,b,...> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
+  console.error('  mpc-toolkit descriptor --xpub <xpub|zpub|ypub> [--kind p2pkh|p2sh-p2wpkh|p2wpkh|p2tr] [--chain 0|1] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
   console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex>] [--yes] [--json]');
   console.error('  mpc-toolkit airgap-verify --request <file> --response <file> [--json]');
@@ -2128,6 +2137,21 @@ async function main() {
     const count = optionalFlagInt(args, 'count');
     const chain = optionalFlagInt(args, 'chain');
     console.log(emitCliResult(runBtcAddresses({ xpub, kind, network, start, count, chain }), args));
+    return;
+  }
+
+  if (cmd === 'descriptor') {
+    const xpub = requireFlagString(args, 'xpub', { message: 'descriptor requires --xpub <key>' });
+    const kindRaw = optionalFlagString(args, 'kind');
+    const decoded = decodeExtendedPublicKey(xpub);
+    const kind =
+      kindRaw !== undefined
+        ? parseBtcWatchKind(kindRaw)
+        : decoded.kind
+          ? undefined
+          : parseBtcWatchKind(undefined);
+    const chain = optionalFlagInt(args, 'chain');
+    console.log(emitCliResult(runDescriptor({ xpub, kind, chain }), args));
     return;
   }
 

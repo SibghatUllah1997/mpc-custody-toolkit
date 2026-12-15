@@ -83,3 +83,10 @@ Focus: rolling spend caps so a vault cannot drip its budget out one allowed tran
 62. [x] Add `address-match` to check that a Bitcoin address belongs to a public key, including wrapped segwit (P2SH-P2WPKH). (2026‑12‑10)
 63. [x] List Bitcoin addresses from an xpub (BIP-44/49/84/86 forms) and add `address-find` to locate an address's path. (2026‑12‑11)
 64. [x] Add `address-owned` to check a batch of Bitcoin addresses against an xpub and report which ones it owns. (2026‑12‑14)
+
+## Phase 5
+
+Focus: SLIP-132 watch-only exports and BIP-380 descriptors, so an account that arrived as ypub or zpub can be listed, matched, and imported elsewhere without the secret. Crypto stays on audited libraries only (`@noble/*`, `@scure/*`). This project remains educational and is not for real funds.
+
+65. [x] Accept SLIP-132 extended public keys (ypub/zpub and testnet upub/vpub) in watch-only listing, find, and ownership checks, and infer the script type from the prefix. (2026‑12‑15)
+66. [x] Encode BIP-380 output descriptors (`pkh`, `sh(wpkh)`, `wpkh`, `tr`) from an xpub so a watch-only account can be imported elsewhere. (2026‑12‑15)
