@@ -19,7 +19,7 @@ Everything below is reachable from the package root, e.g.
 | [Errors](#errors) | 5 |
 | [Examples](#examples) | 5 |
 | [Foundation](#foundation) | 8 |
-| [Hd](#hd) | 47 |
+| [Hd](#hd) | 55 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
 | [Policy](#policy) | 118 |
@@ -319,6 +319,7 @@ Everything below is reachable from the package root, e.g.
 | `BtcWatchAddressList` | type | `{ kind: BtcWatchKind; network: BitcoinNetwork; start: number; count: number; chain?: number; addresses: BtcWatchAddress[]; }` |  |
 | `BtcWatchKind` | type | `(typeof BTC_WATCH_KINDS)[number]` |  |
 | `BtcWatchListOptions` | type | `{ xpub: string; kind?: BtcWatchKind; network?: BitcoinNetwork; start?: number; count?: number; chain?: number; }` |  |
+| `checkDescriptorChecksum` | function | `(text: string): boolean` | True when `text` is `SCRIPT#CHECKSUM` and the checksum matches. |
 | `checkOwnedAddresses` | function | `(opts: OwnedCheckOptions): OwnedCheckResult` | Run findBtcAddress for every address and count the outcomes. |
 | `DecodedExtendedPublicKey` | type | `{ prefix: string; network: BitcoinNetwork; kind?: Slip132Kind; scriptHash: boolean; xpub: string; }` |  |
 | `decodeExtendedPublicKey` | function | `(key: string, field?: string): DecodedExtendedPublicKey` | Decode a BIP-32 or SLIP-132 extended public key. |
@@ -330,6 +331,10 @@ Everything below is reachable from the package root, e.g.
 | `deriveFromMnemonic` | function | `(opts: DeriveOptions): DerivedKey` | Mnemonic (+ optional passphrase) → seed → BIP-32 key at `path`. |
 | `deriveFromSeed` | function | `(seed: Uint8Array<ArrayBufferLike>, path?: string): DerivedKey` | Derive one BIP-32 node from a 64-byte (or 16..64-byte) seed. |
 | `DeriveOptions` | type | `{ mnemonic: string; passphrase?: string; path?: string; }` |  |
+| `DESCRIPTOR_CHECKSUM_CHARSET` | const | `'qpzry9x8gf2tvdw0s3jn54khce6mua7l'` | Bech32 alphabet used for the 8-character checksum itself. |
+| `DESCRIPTOR_INPUT_CHARSET` | const | `'0123456789()[],\\'/*abcdefgh@:$%{}IJKLMNOPQRSTUVWXYZ&+-.;<=>?!^_\|~ijklmnopqrstuvwxyzABCDEFGH`#"\\\\ '` | Character set the checksum is computed over, in the three groups of the BIP-380 spec (the last group is 31 characters and ends with a space). |
+| `descriptorChecksum` | function | `(script: string): string` | 8-character BIP-380 checksum of a script expression (no `#` suffix). |
+| `encodeOutputDescriptor` | function | `(opts: OutputDescriptorOptions): OutputDescriptor` | Encode a BIP-380 output descriptor for one script type under an xpub. |
 | `encodeSlip132` | function | `(key: string, prefix: string, field?: string): string` | Recode a public extended key to a SLIP-132 (or BIP-32) prefix. |
 | `EXTENDED_KEY_BYTES` | const | `78` | Serialized BIP-32 extended key length (version + depth + fp + index + chain + key). |
 | `findBtcAddress` | function | `(opts: FindBtcAddressOptions): FindBtcAddressResult` | Scan an xpub's children for an address; the first hit wins. |
@@ -346,6 +351,8 @@ Everything below is reachable from the package root, e.g.
 | `mnemonicToSeed` | function | `(mnemonic: string, passphrase?: string): Uint8Array<ArrayBufferLike>` | 64-byte BIP-39 seed (PBKDF2-HMAC-SHA512, 2048 rounds) after validating the mnemonic. |
 | `MnemonicWords` | type | `12 \| 24` | BIP-39 English mnemonics of 12 or 24 words (128 or 256 bits of entropy). |
 | `normalizeMnemonic` | function | `(mnemonic: string): string` | Words separated by single spaces, NFKD-normalized, lower case. |
+| `OutputDescriptor` | type | `{ descriptor: string; script: string; kind: BtcWatchKind; network: BitcoinNetwork; chain?: number; xpub: string; }` |  |
+| `OutputDescriptorOptions` | type | `{ xpub: string; kind?: BtcWatchKind; chain?: number; }` |  |
 | `OwnedCheckEntry` | type | `{ address: string; status: 'owned' \| 'foreign' \| 'invalid'; chain?: number; index?: number; path?: string; type?: string; reason?: string; }` |  |
 | `OwnedCheckOptions` | type | `Omit<FindBtcAddressOptions, 'address'> & { addresses: readonly string[]; }` |  |
 | `OwnedCheckResult` | type | `{ owned: number; foreign: number; invalid: number; entries: OwnedCheckEntry[]; }` |  |
@@ -359,6 +366,7 @@ Everything below is reachable from the package root, e.g.
 | `WatchAddress` | type | `{ index: number; path: string; publicKey: string; address: string; }` |  |
 | `WatchAddressList` | type | `{ xpub: string; fingerprint: string; start: number; count: number; chain?: number; addresses: WatchAddress[]; }` |  |
 | `WatchListOptions` | type | `{ xpub: string; start?: number; count?: number; chain?: number; }` |  |
+| `withDescriptorChecksum` | function | `(script: string): string` | Append `#` and the checksum to a script expression. |
 | `XPUB_VERSION` | const | `76067358` | BIP-32 mainnet public version; `@scure/bip32` parses this as an xpub. |
 
 ## Log

@@ -32,3 +32,12 @@ export {
   recodeExtendedKey,
   slip132PrefixInfo,
 } from './slip132.js';
+export type { OutputDescriptor, OutputDescriptorOptions } from './descriptor.js';
+export {
+  DESCRIPTOR_CHECKSUM_CHARSET,
+  DESCRIPTOR_INPUT_CHARSET,
+  checkDescriptorChecksum,
+  descriptorChecksum,
+  encodeOutputDescriptor,
+  withDescriptorChecksum,
+} from './descriptor.js';
