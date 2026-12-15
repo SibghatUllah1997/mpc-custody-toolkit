@@ -1,3 +1,11 @@
+## 2026-12-16
+
+- New Rust crate `frost/` with the `frost-custody` CLI for FROST threshold signing over secp256k1, built on the Zcash Foundation `frost-secp256k1-tr` crate. `dkg` runs a dealerless t-of-n key generation (default 2-of-3) and `dealer` the simpler trusted-dealer path; both write the group key and its `bc1p` / `tb1p` address.
+- `sign` runs round 1 (nonce commitments) and round 2 (signature shares) for the chosen share files, aggregates, and verifies the 64-byte BIP-340 signature against the group key. Each signer first checks the request against its policy (`max_amount_sats`, `allowed_destinations`, `required_approvers`, `known_approvers`) and refuses a package whose message is not the request digest. `verify` checks a signature file, optionally against its request.
+- Shares are written encrypted (Argon2id + XChaCha20-Poly1305, header bound as associated data, mode 0600, never overwritten), and `refresh` gives every holder a new share for the same group key so old shares stop combining with new ones.
+- Tests cover every 2-of-3 subset, 1-of-3 refusal, tampered signature shares and share files, wrong messages, refresh, and policy rejection. CI has a new job for fmt, clippy, tests and a 2-of-3 sign/verify run.
+- `docs/FROST.md` explains the flow, the threat model, and the trade-offs against threshold ECDSA. Roadmap phase 6 is added.
+
 ## 2026-12-15
 
 - Watch-only commands accept SLIP-132 ypub/zpub keys (and the testnet upub/vpub forms) and infer the script type from the prefix, so `--kind` can be omitted.
