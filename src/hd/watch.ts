@@ -7,6 +7,7 @@ import { HDKey } from '@scure/bip32';
 import { publicKeyToAddress } from '../eip/address.js';
 import { InputError } from '../errors/input.js';
 import { bytesToHex } from '../utils/bytes.js';
+import { decodeExtendedPublicKey } from './slip132.js';
 
 /** BIP-32 hardened offset; children at or above this cannot be derived from an xpub. */
 const HARDENED = 0x80000000;
@@ -65,19 +66,15 @@ export function assertIntInRange(value: unknown, field: string, min: number, max
 }
 
 /**
- * Parse a BIP-32 xpub and refuse anything that carries a private key.
+ * Parse a BIP-32 xpub, or a SLIP-132 public form (ypub, zpub, tpub, upub,
+ * vpub, …), and refuse anything that carries a private key. SLIP-132 keys
+ * are rewritten to BIP-32 xpub version bytes before they are loaded.
  */
 export function parseXpub(xpub: string): HDKey {
-  if (typeof xpub !== 'string' || xpub.trim() === '') {
-    throw new InputError('missing-value', 'xpub is required', 'xpub');
-  }
-  const trimmed = xpub.trim();
-  if (!trimmed.startsWith('xpub')) {
-    throw new InputError('invalid-type', 'watch-only listing accepts xpub keys only', 'xpub');
-  }
+  const decoded = decodeExtendedPublicKey(xpub, 'xpub');
   let node: HDKey;
   try {
-    node = HDKey.fromExtendedKey(trimmed);
+    node = HDKey.fromExtendedKey(decoded.xpub);
   } catch {
     throw new InputError('invalid-type', 'xpub is not a valid BIP-32 extended public key', 'xpub');
   }

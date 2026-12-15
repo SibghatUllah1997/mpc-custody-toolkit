@@ -7,6 +7,7 @@ import {
   DEFAULT_WATCH_COUNT,
   MAX_WATCH_COUNT,
   deriveFromMnemonic,
+  encodeSlip132,
   listWatchAddresses,
   mnemonicToSeed,
   parseXpub,
@@ -44,7 +45,17 @@ describe('parseXpub', () => {
     seed.fill(0);
     expectCode(() => parseXpub(xprv), 'invalid-type', /xpub keys only/);
     expectCode(() => parseXpub(''), 'missing-value', /xpub is required/);
-    expectCode(() => parseXpub('xpub1notreal'), 'invalid-type', /not a valid BIP-32/);
+    expectCode(() => parseXpub('xpub1notreal'), 'invalid-type', /base58check|not a valid BIP-32/);
+    expectCode(() => parseXpub('ypub1notreal'), 'invalid-type', /base58check|not a valid BIP-32/);
+  });
+
+  it('loads a zpub as the same node as the matching xpub', () => {
+    const xpub = accountXpub();
+    const zpub = encodeSlip132(xpub, 'zpub');
+    expect(parseXpub(zpub).publicExtendedKey).toBe(xpub);
+    expect(parseXpub(zpub).privateKey).toBeNull();
+    const listed = listWatchAddresses({ xpub: zpub, chain: 0, count: 1 });
+    expect(listed.addresses[0].address).toBe('0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266');
   });
 });
 

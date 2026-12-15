@@ -2,7 +2,7 @@ import { mnemonicToSeedSync } from '@scure/bip39';
 import { HDKey } from '@scure/bip32';
 import { describe, expect, it } from 'vitest';
 import { InputError } from '../src/errors';
-import { BTC_WATCH_KINDS, btcAddressForKind, isBtcWatchKind, listBtcWatchAddresses } from '../src/hd';
+import { BTC_WATCH_KINDS, btcAddressForKind, encodeSlip132, isBtcWatchKind, listBtcWatchAddresses } from '../src/hd';
 
 const ABANDON = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
@@ -66,6 +66,14 @@ describe('listBtcWatchAddresses', () => {
     expect(out.addresses[0].path).toBe('1');
     expect(out.addresses[0].address).toBe('bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g');
     expect(out.chain).toBeUndefined();
+  });
+
+  it('lists the same addresses from a zpub as from the matching xpub', () => {
+    const xpub = accountXpub("m/84'/0'/0'");
+    const fromXpub = listBtcWatchAddresses({ xpub, kind: 'p2wpkh', chain: 0, count: 2 });
+    const fromZpub = listBtcWatchAddresses({ xpub: encodeSlip132(xpub, 'zpub'), kind: 'p2wpkh', chain: 0, count: 2 });
+    expect(fromZpub.addresses.map((a) => a.address)).toEqual(fromXpub.addresses.map((a) => a.address));
+    expect(fromZpub.addresses[0].address).toBe('bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu');
   });
 
   it('rejects a bad kind, network, private key and hardened index', () => {

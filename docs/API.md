@@ -350,7 +350,7 @@ Everything below is reachable from the package root, e.g.
 | `OwnedCheckOptions` | type | `Omit<FindBtcAddressOptions, 'address'> & { addresses: readonly string[]; }` |  |
 | `OwnedCheckResult` | type | `{ owned: number; foreign: number; invalid: number; entries: OwnedCheckEntry[]; }` |  |
 | `parsePath` | function | `(path: string): { indexes: number[]; canonical: string; }` | Parse a BIP-32 path into child indexes (hardened ones offset by 2^31) and return it in canonical form with `'` for hardened steps. |
-| `parseXpub` | function | `(xpub: string): HDKey` | Parse a BIP-32 xpub and refuse anything that carries a private key. |
+| `parseXpub` | function | `(xpub: string): HDKey` | Parse a BIP-32 xpub, or a SLIP-132 public form (ypub, zpub, tpub, upub, vpub, …), and refuse anything that carries a private key. |
 | `recodeExtendedKey` | function | `(key: string, version: number, field?: string): string` | Rewrite the version bytes of a decoded extended key and re-encode it. |
 | `SLIP132_VERSIONS` | const | `readonly Slip132PrefixInfo[]` | Public and private SLIP-132 version bytes, including BIP-32 xpub/xprv and the testnet tpub/tprv pair. |
 | `Slip132Kind` | type | `'p2pkh' \| 'p2sh-p2wpkh' \| 'p2wpkh'` | Single-key script types a SLIP-132 public prefix can name. |

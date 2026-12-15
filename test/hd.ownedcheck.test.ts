@@ -2,7 +2,7 @@ import { mnemonicToSeedSync } from '@scure/bip39';
 import { HDKey } from '@scure/bip32';
 import { describe, expect, it } from 'vitest';
 import { InputError } from '../src/errors';
-import { checkOwnedAddresses, MAX_OWNED_CHECK } from '../src/hd';
+import { checkOwnedAddresses, encodeSlip132, MAX_OWNED_CHECK } from '../src/hd';
 
 const ABANDON = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const bip84 = HDKey.fromMasterSeed(mnemonicToSeedSync(ABANDON)).derive("m/84'/0'/0'").publicExtendedKey;
@@ -25,6 +25,16 @@ describe('checkOwnedAddresses', () => {
     expect(out.entries[0]).toMatchObject({ path: '0/1', type: 'p2wpkh', chain: 0 });
     expect(out.entries[3]).toMatchObject({ path: '1/0', chain: 1 });
     expect(out.entries[2].reason).toBeTruthy();
+  });
+
+  it('accepts a zpub and still marks the same addresses owned', () => {
+    const out = checkOwnedAddresses({
+      xpub: encodeSlip132(bip84, 'zpub'),
+      addresses: [recv0, stranger],
+      chain: 0,
+    });
+    expect(out.entries.map((e) => e.status)).toEqual(['owned', 'foreign']);
+    expect(out.entries[0]).toMatchObject({ path: '0/0', type: 'p2wpkh' });
   });
 
   it('keeps the input order and lowercases segwit addresses', () => {

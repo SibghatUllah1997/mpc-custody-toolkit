@@ -2,7 +2,7 @@ import { mnemonicToSeedSync } from '@scure/bip39';
 import { HDKey } from '@scure/bip32';
 import { describe, expect, it } from 'vitest';
 import { InputError } from '../src/errors';
-import { DEFAULT_FIND_LIMIT, MAX_FIND_LIMIT, findBtcAddress } from '../src/hd';
+import { DEFAULT_FIND_LIMIT, MAX_FIND_LIMIT, encodeSlip132, findBtcAddress } from '../src/hd';
 
 const ABANDON = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
@@ -50,6 +50,12 @@ describe('findBtcAddress', () => {
     const address = 'bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g';
     expect(findBtcAddress({ xpub: node, address })).toMatchObject({ found: true, index: 1, path: '1' });
     expect(findBtcAddress({ xpub: node, address, start: 2, limit: 10 }).found).toBe(false);
+  });
+
+  it('finds an address from a zpub', () => {
+    const zpub = encodeSlip132(bip84, 'zpub');
+    const out = findBtcAddress({ xpub: zpub, address: 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu', chain: 0 });
+    expect(out).toMatchObject({ found: true, index: 0, path: '0/0', type: 'p2wpkh' });
   });
 
   it('accepts an upper-case bech32 address', () => {
