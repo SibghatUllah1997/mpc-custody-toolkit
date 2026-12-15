@@ -21,6 +21,7 @@ import {
   type OwnedCheckResult,
   isBtcWatchKind,
   BTC_WATCH_KINDS,
+  decodeExtendedPublicKey,
   type BtcWatchAddressList,
   type BtcWatchKind,
   type BtcWatchListOptions,
@@ -1875,7 +1876,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit address-info --address <bc1...|tb1...|1...|3...> [--json]');
   console.error('  mpc-toolkit address-match --address <addr> --pubkey <hex> [--json]');
   console.error('  mpc-toolkit addresses --xpub <xpub> [--start 0] [--count 20] [--chain 0|1] [--json]');
-  console.error('  mpc-toolkit btc-addresses --xpub <xpub> --kind p2pkh|p2sh-p2wpkh|p2wpkh|p2tr [--network mainnet|testnet] [--start 0] [--count 20] [--chain 0|1] [--json]');
+  console.error('  mpc-toolkit btc-addresses --xpub <xpub|zpub|ypub> [--kind p2pkh|p2sh-p2wpkh|p2wpkh|p2tr] [--network mainnet|testnet] [--start 0] [--count 20] [--chain 0|1] [--json]');
   console.error('  mpc-toolkit address-find --xpub <xpub> --address <addr> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
   console.error('  mpc-toolkit address-owned --xpub <xpub> --addresses <a,b,...> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
@@ -2114,7 +2115,14 @@ async function main() {
 
   if (cmd === 'btc-addresses') {
     const xpub = requireFlagString(args, 'xpub', { message: 'btc-addresses requires --xpub <key>' });
-    const kind = parseBtcWatchKind(optionalFlagString(args, 'kind'));
+    const kindRaw = optionalFlagString(args, 'kind');
+    const decoded = decodeExtendedPublicKey(xpub);
+    const kind =
+      kindRaw !== undefined
+        ? parseBtcWatchKind(kindRaw)
+        : decoded.kind
+          ? undefined
+          : parseBtcWatchKind(undefined);
     const network = parseBitcoinNetwork(optionalFlagString(args, 'network'));
     const start = optionalFlagInt(args, 'start');
     const count = optionalFlagInt(args, 'count');

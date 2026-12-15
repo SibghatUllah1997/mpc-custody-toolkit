@@ -318,7 +318,7 @@ Everything below is reachable from the package root, e.g.
 | `BtcWatchAddress` | type | `{ index: number; path: string; publicKey: string; address: string; }` |  |
 | `BtcWatchAddressList` | type | `{ kind: BtcWatchKind; network: BitcoinNetwork; start: number; count: number; chain?: number; addresses: BtcWatchAddress[]; }` |  |
 | `BtcWatchKind` | type | `(typeof BTC_WATCH_KINDS)[number]` |  |
-| `BtcWatchListOptions` | type | `{ xpub: string; kind: BtcWatchKind; network?: BitcoinNetwork; start?: number; count?: number; chain?: number; }` |  |
+| `BtcWatchListOptions` | type | `{ xpub: string; kind?: BtcWatchKind; network?: BitcoinNetwork; start?: number; count?: number; chain?: number; }` |  |
 | `checkOwnedAddresses` | function | `(opts: OwnedCheckOptions): OwnedCheckResult` | Run findBtcAddress for every address and count the outcomes. |
 | `DecodedExtendedPublicKey` | type | `{ prefix: string; network: BitcoinNetwork; kind?: Slip132Kind; scriptHash: boolean; xpub: string; }` |  |
 | `decodeExtendedPublicKey` | function | `(key: string, field?: string): DecodedExtendedPublicKey` | Decode a BIP-32 or SLIP-132 extended public key. |

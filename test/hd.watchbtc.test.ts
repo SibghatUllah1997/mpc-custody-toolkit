@@ -76,6 +76,40 @@ describe('listBtcWatchAddresses', () => {
     expect(fromZpub.addresses[0].address).toBe('bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu');
   });
 
+  it('infers p2wpkh from a zpub and p2sh-p2wpkh from a ypub when kind is omitted', () => {
+    const zpub = encodeSlip132(accountXpub("m/84'/0'/0'"), 'zpub');
+    const fromZpub = listBtcWatchAddresses({ xpub: zpub, chain: 0, count: 1 });
+    expect(fromZpub.kind).toBe('p2wpkh');
+    expect(fromZpub.network).toBe('mainnet');
+    expect(fromZpub.addresses[0].address).toBe('bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu');
+
+    const ypub = encodeSlip132(accountXpub("m/49'/0'/0'"), 'ypub');
+    const fromYpub = listBtcWatchAddresses({ xpub: ypub, chain: 0, count: 1 });
+    expect(fromYpub.kind).toBe('p2sh-p2wpkh');
+    expect(fromYpub.addresses[0].address).toBe('37VucYSaXLCAsxYyAPfbSi9eh4iEcbShgf');
+  });
+
+  it('defaults a vpub to testnet prefixes', () => {
+    const vpub = encodeSlip132(accountXpub("m/84'/0'/0'"), 'vpub');
+    const out = listBtcWatchAddresses({ xpub: vpub, chain: 0, count: 1 });
+    expect(out.kind).toBe('p2wpkh');
+    expect(out.network).toBe('testnet');
+    expect(out.addresses[0].address.startsWith('tb1q')).toBe(true);
+  });
+
+  it('refuses a kind or network that disagrees with the prefix', () => {
+    const zpub = encodeSlip132(accountXpub("m/84'/0'/0'"), 'zpub');
+    expectCode(() => listBtcWatchAddresses({ xpub: zpub, kind: 'p2tr', chain: 0 }), 'mismatch', /zpub keys imply p2wpkh/);
+    expectCode(
+      () => listBtcWatchAddresses({ xpub: zpub, network: 'testnet', chain: 0 }),
+      'mismatch',
+      /zpub keys are for mainnet/
+    );
+    const scriptHash = encodeSlip132(accountXpub("m/84'/0'/0'"), 'Zpub');
+    expectCode(() => listBtcWatchAddresses({ xpub: scriptHash, kind: 'p2wpkh' }), 'invalid-type', /script-hash/);
+    expectCode(() => listBtcWatchAddresses({ xpub: accountXpub("m/84'/0'/0'") }), 'missing-value', /kind must be one of/);
+  });
+
   it('rejects a bad kind, network, private key and hardened index', () => {
     const xpub = accountXpub("m/84'/0'/0'");
     expectCode(() => listBtcWatchAddresses({ xpub, kind: 'p2wsh' as never }), 'invalid-type', /kind must be one of/);

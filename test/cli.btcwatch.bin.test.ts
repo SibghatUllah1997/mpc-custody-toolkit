@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { mnemonicToSeedSync } from '@scure/bip39';
 import { HDKey } from '@scure/bip32';
 import { describe, expect, it } from 'vitest';
+import { encodeSlip132 } from '../src/hd';
 
 const built = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist/src/cli.js');
 const ABANDON = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -39,6 +40,16 @@ describe.skipIf(!existsSync(built))('btc-addresses command', () => {
     const priv = run('btc-addresses', '--xpub', xprv, '--kind', 'p2wpkh');
     expect(priv.status).not.toBe(0);
     expect(priv.stderr).toMatch(/xpub keys only/);
+  });
+
+  it('lists from a zpub without --kind', () => {
+    const zpub = encodeSlip132(bip84, 'zpub');
+    const res = run('btc-addresses', '--xpub', zpub, '--chain', '0', '--count', '1', '--json');
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      kind: 'p2wpkh',
+      addresses: [{ address: 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu' }],
+    });
   });
 });
 

@@ -3,6 +3,7 @@ import { HDKey } from '@scure/bip32';
 import { describe, expect, it } from 'vitest';
 import { parseBtcWatchKind, parseFindChain, runAddressFind, runBtcAddresses } from '../src/cli';
 import { InputError } from '../src/errors';
+import { encodeSlip132 } from '../src/hd';
 
 const ABANDON = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const bip84 = HDKey.fromMasterSeed(mnemonicToSeedSync(ABANDON)).derive("m/84'/0'/0'").publicExtendedKey;
@@ -37,6 +38,12 @@ describe('parseFindChain', () => {
 describe('runBtcAddresses and runAddressFind', () => {
   it('lists addresses for one kind', () => {
     const out = runBtcAddresses({ xpub: bip84, kind: 'p2wpkh', chain: 0, count: 1 });
+    expect(out.addresses[0].address).toBe('bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu');
+  });
+
+  it('lists from a zpub without passing kind', () => {
+    const out = runBtcAddresses({ xpub: encodeSlip132(bip84, 'zpub'), chain: 0, count: 1 });
+    expect(out.kind).toBe('p2wpkh');
     expect(out.addresses[0].address).toBe('bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu');
   });
 
