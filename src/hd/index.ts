@@ -22,3 +22,13 @@ export type { FindBtcAddressOptions, FindBtcAddressResult } from './findBtc.js';
 export { DEFAULT_FIND_LIMIT, MAX_FIND_LIMIT, findBtcAddress } from './findBtc.js';
 export type { OwnedCheckOptions, OwnedCheckEntry, OwnedCheckResult } from './ownerCheck.js';
 export { MAX_OWNED_CHECK, checkOwnedAddresses } from './ownerCheck.js';
+export type { DecodedExtendedPublicKey, Slip132Kind, Slip132PrefixInfo } from './slip132.js';
+export {
+  EXTENDED_KEY_BYTES,
+  SLIP132_VERSIONS,
+  XPUB_VERSION,
+  decodeExtendedPublicKey,
+  encodeSlip132,
+  recodeExtendedKey,
+  slip132PrefixInfo,
+} from './slip132.js';

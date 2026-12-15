@@ -19,7 +19,7 @@ Everything below is reachable from the package root, e.g.
 | [Errors](#errors) | 5 |
 | [Examples](#examples) | 5 |
 | [Foundation](#foundation) | 8 |
-| [Hd](#hd) | 37 |
+| [Hd](#hd) | 47 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
 | [Policy](#policy) | 118 |
@@ -320,6 +320,8 @@ Everything below is reachable from the package root, e.g.
 | `BtcWatchKind` | type | `(typeof BTC_WATCH_KINDS)[number]` |  |
 | `BtcWatchListOptions` | type | `{ xpub: string; kind: BtcWatchKind; network?: BitcoinNetwork; start?: number; count?: number; chain?: number; }` |  |
 | `checkOwnedAddresses` | function | `(opts: OwnedCheckOptions): OwnedCheckResult` | Run findBtcAddress for every address and count the outcomes. |
+| `DecodedExtendedPublicKey` | type | `{ prefix: string; network: BitcoinNetwork; kind?: Slip132Kind; scriptHash: boolean; xpub: string; }` |  |
+| `decodeExtendedPublicKey` | function | `(key: string, field?: string): DecodedExtendedPublicKey` | Decode a BIP-32 or SLIP-132 extended public key. |
 | `DEFAULT_FIND_LIMIT` | const | `100` | Default and hard cap for how many indexes are tried per chain. |
 | `DEFAULT_PATH` | const | `'m/44\\'/60\\'/0\\'/0/0'` | BIP-44 Ethereum account 0, external chain, first address. |
 | `DEFAULT_WATCH_COUNT` | const | `20` | Default number of addresses listed when `count` is omitted. |
@@ -328,6 +330,8 @@ Everything below is reachable from the package root, e.g.
 | `deriveFromMnemonic` | function | `(opts: DeriveOptions): DerivedKey` | Mnemonic (+ optional passphrase) → seed → BIP-32 key at `path`. |
 | `deriveFromSeed` | function | `(seed: Uint8Array<ArrayBufferLike>, path?: string): DerivedKey` | Derive one BIP-32 node from a 64-byte (or 16..64-byte) seed. |
 | `DeriveOptions` | type | `{ mnemonic: string; passphrase?: string; path?: string; }` |  |
+| `encodeSlip132` | function | `(key: string, prefix: string, field?: string): string` | Recode a public extended key to a SLIP-132 (or BIP-32) prefix. |
+| `EXTENDED_KEY_BYTES` | const | `78` | Serialized BIP-32 extended key length (version + depth + fp + index + chain + key). |
 | `findBtcAddress` | function | `(opts: FindBtcAddressOptions): FindBtcAddressResult` | Scan an xpub's children for an address; the first hit wins. |
 | `FindBtcAddressOptions` | type | `{ xpub: string; address: string; chain?: 0 \| 1 \| 'both'; start?: number; limit?: number; }` |  |
 | `FindBtcAddressResult` | type | `{ found: boolean; scanned: number; network?: BitcoinNetwork; type?: MatchedAddressType; chain?: number; index?: number; path?: string; publicKey?: string; }` |  |
@@ -347,9 +351,15 @@ Everything below is reachable from the package root, e.g.
 | `OwnedCheckResult` | type | `{ owned: number; foreign: number; invalid: number; entries: OwnedCheckEntry[]; }` |  |
 | `parsePath` | function | `(path: string): { indexes: number[]; canonical: string; }` | Parse a BIP-32 path into child indexes (hardened ones offset by 2^31) and return it in canonical form with `'` for hardened steps. |
 | `parseXpub` | function | `(xpub: string): HDKey` | Parse a BIP-32 xpub and refuse anything that carries a private key. |
+| `recodeExtendedKey` | function | `(key: string, version: number, field?: string): string` | Rewrite the version bytes of a decoded extended key and re-encode it. |
+| `SLIP132_VERSIONS` | const | `readonly Slip132PrefixInfo[]` | Public and private SLIP-132 version bytes, including BIP-32 xpub/xprv and the testnet tpub/tprv pair. |
+| `Slip132Kind` | type | `'p2pkh' \| 'p2sh-p2wpkh' \| 'p2wpkh'` | Single-key script types a SLIP-132 public prefix can name. |
+| `slip132PrefixInfo` | function | `(prefix: string): Slip132PrefixInfo \| undefined` | Look up a public SLIP-132 prefix by its leading letters. |
+| `Slip132PrefixInfo` | type | `{ prefix: string; version: number; network: BitcoinNetwork; private: boolean; kind?: Slip132Kind; scriptHash?: boolean; }` |  |
 | `WatchAddress` | type | `{ index: number; path: string; publicKey: string; address: string; }` |  |
 | `WatchAddressList` | type | `{ xpub: string; fingerprint: string; start: number; count: number; chain?: number; addresses: WatchAddress[]; }` |  |
 | `WatchListOptions` | type | `{ xpub: string; start?: number; count?: number; chain?: number; }` |  |
+| `XPUB_VERSION` | const | `76067358` | BIP-32 mainnet public version; `@scure/bip32` parses this as an xpub. |
 
 ## Log
 
