@@ -3,7 +3,7 @@
 [![CI](https://github.com/SibghatUllah1997/mpc-custody-toolkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SibghatUllah1997/mpc-custody-toolkit/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-TypeScript toolkit for threshold key management and custody workflows: secp256k1 and BIP-39/BIP-32 key generation, Shamir (t, n) splitting with Argon2id-encrypted shares, share rotation, signing policies with rate limits, EIP-191/EIP-712 signing prompts and an air-gapped signing flow.
+TypeScript toolkit for threshold key management and custody workflows: secp256k1 and BIP-39/BIP-32 key generation, Shamir (t, n) splitting with Argon2id-encrypted shares, share rotation, signing policies with rate limits, EIP-191/EIP-712 signing prompts and an air-gapped signing flow. A Rust crate in `frost/` adds real FROST threshold signing (DKG, two-round signing, share refresh) with Taproot addresses.
 
 Important: This project is for education and prototyping only. It has not been audited. Do not use it to secure real funds.
 
@@ -86,6 +86,24 @@ Notes:
 - `descriptor` writes a BIP-380 output descriptor (`pkh`, `sh(wpkh)`, `wpkh`, or `tr`) for an xpub, with an 8-character checksum. The string always contains a BIP-32 xpub, even when the input was a ypub or zpub.
 - The library APIs in `src/` are the source of truth; the CLI is a thin wrapper.
 
+## FROST threshold signing (Rust)
+
+`frost/` is a Rust crate and CLI built on the Zcash Foundation `frost-secp256k1-tr` crate. Unlike the toy demo in `docs/THRESHOLD.md`, the key is never rebuilt: each signer produces a signature share and the coordinator adds them into one BIP-340 Schnorr signature that verifies against the group's Taproot key.
+
+```bash
+cd frost && cargo build --release
+export FROST_PASSPHRASE='a long passphrase'
+./target/release/frost-custody dkg --threshold 2 --total 3 --out-dir vault
+./target/release/frost-custody sign --group vault/group.json --shares vault/share-1.json,vault/share-3.json --request request.json --policy policy.json --out sig.json
+./target/release/frost-custody verify --group vault/group.json --signature sig.json --request request.json
+./target/release/frost-custody refresh --group vault/group.json --shares vault/share-1.json,vault/share-2.json,vault/share-3.json --out-dir vault-next
+```
+
+- `dkg` runs a dealerless key generation; `dealer` is the simpler trusted-dealer path. Both print the group key and its `bc1p` / `tb1p` address.
+- Before releasing its share, each signer checks the request against its policy (max amount, allowed destinations, required approvers) and checks that it is signing exactly that request.
+- Shares are stored encrypted with Argon2id and XChaCha20-Poly1305 and are never printed. `refresh` gives every holder a new share for the same key.
+- Design, threat model and the trade-offs against threshold ECDSA are in `docs/FROST.md`. `cargo test`, `cargo fmt --check` and `cargo clippy` run in CI.
+
 ## What’s here today
 - secp256k1 key generation using audited `@noble/curves`
 - Shamir secret sharing over the secp256k1 scalar field (k-of-n, n ≤ 8, unique x), with optional Feldman commitments so one share can be checked without combining
@@ -102,6 +120,7 @@ Notes:
 - A k-of-n receipt set (`policy-replace`) that must be collected before a policy file can be overwritten
 - Single-party ECDSA (compact low-S) over a 32-byte digest, including helpers to sign and verify a transaction
 - A toy 2-of-3 threshold demo: Shamir combine offline, then a single-party signature (see `docs/THRESHOLD.md`)
+- FROST t-of-n threshold signing in Rust (`frost/`): DKG or trusted dealer, two-round signing with a per-signer policy check, encrypted shares, share refresh, and Taproot addresses (see `docs/FROST.md`)
 - An air-gap signing flow: export an unsigned request file (optional `--ttl` / `--expires`), sign it on an offline machine, verify the returned signature, and optionally record the id in a spent-request log (see `docs/AIRGAP.md`)
 - Human-readable signing prompts (including EIP-55, Bitcoin P2WPKH, and Taproot addresses from compressed public keys), CLI colors/hints/`--json`, and leveled logs
 - EIP-191 personal_sign and EIP-712 typed-data hashing (`hash-message`, `hash-typed`) with the digest shown in `prompt`
@@ -115,7 +134,7 @@ Notes:
 - Typed ESM entry (`exports` + `.d.ts`) and generated API reference tables in `docs/API.md`
 - Coded `InputError` checks with CLI hints for missing flags and bad share JSON
 - Tests via `vitest`
-- GitHub Actions CI on Node 20, 22, and 24, with an lcov coverage report
+- GitHub Actions CI on Node 20, 22, and 24, with an lcov coverage report, plus fmt, clippy, tests and a 2-of-3 sign/verify run for the Rust crate
 
 ## Share backup format
 A simple JSON format with a SHA-256 checksum and HMAC-SHA256 integrity MAC is provided for individual Shamir shares. See `docs/SHARE_FORMAT.md` for the schema and an example. Share and policy files are versioned; older files are upgraded on load (see `docs/SCHEMAS.md`).

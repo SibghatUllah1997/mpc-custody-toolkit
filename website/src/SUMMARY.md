@@ -11,6 +11,7 @@
 - [Policy engine](policy.md)
 - [Transaction simulation](simulation.md)
 - [Threshold signing](threshold.md)
+- [FROST threshold signing](frost.md)
 - [Air-gap signing](airgap.md)
 - [Approval queue](queue.md)
 - [Ceremony runbooks](ceremony.md)
