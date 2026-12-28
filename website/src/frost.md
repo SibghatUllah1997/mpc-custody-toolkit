@@ -6,6 +6,18 @@ All cryptography comes from the Zcash Foundation `frost-secp256k1-tr` crate (FRO
 
 Educational code. Not audited as a whole. Do not use it to protect real funds.
 
+## Status of the FROST library
+
+In December 2026 the Zcash Foundation put its [FROST crates](https://github.com/ZcashFoundation/frost) into minimal maintenance. They still fix security issues and bugs, but no longer review new features. They recommend against new FROST deployments for Zcash, and strongly advise other users to plan a move to a post-quantum scheme.
+
+The reason is the curve, not a bug in FROST. A large enough quantum computer could recover the group private key from the group public key, and then the threshold does not matter: the attacker signs alone, without any share. Refreshing shares does not help either, because the group key stays the same. Every secp256k1 signature has the same problem, including plain ECDSA and single-key Taproot, so moving this crate to another elliptic-curve scheme would not fix it.
+
+What that means here:
+
+- This crate stays in the toolkit to show how threshold signing, share refresh and per-signer policy fit together. It is not a base for a new custody system.
+- The dependency is pinned by `frost/Cargo.lock`. Security releases of `frost-secp256k1-tr` should still be picked up.
+- There is no post-quantum signing in this repository.
+
 ## Why a Rust crate
 
 There is no audited FROST implementation for TypeScript, and `@noble/*` does not ship one. The Zcash Foundation crates are the reference implementation of RFC 9591; `frost-core` and `frost-secp256k1` were reviewed by NCC Group, and the Taproot ciphersuite is built on the same core. Writing FROST by hand in TypeScript would mean hand-rolled crypto, which this project avoids.

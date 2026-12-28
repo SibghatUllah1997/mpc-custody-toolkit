@@ -28,13 +28,14 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 - Active malware on either host (keyloggers, memory scrapers, rootkits)
 - Side-channel attacks (timing, cache, EM/power analysis)
 - Supply-chain compromise of dependencies or toolchain
+- An attacker with a large quantum computer. Every key here is on secp256k1, and the FROST crates are in minimal maintenance for that reason (see `docs/FROST.md`)
 - Targeted physical attacks against storage media or hardware
 - Remote/network attackers — the toolkit exposes no network surface
 - An operator who confirms an air-gap prompt without reading it, or who copies the wrong request file
 
 ## Non‑Goals (v0.2)
 - Production key ceremonies, HSM/TEE integrations, or chain-native transaction encoding
-- Distributed threshold signing protocols (the 2-of-3 demo still reconstructs, then signs as one party)
+- Threshold signing between separate machines (the TypeScript 2-of-3 demo reconstructs, then signs as one party; the `frost/` CLI never rebuilds the key but runs every signer in one process)
 - Selecting KDF parameters for high-value or online-attack settings beyond the documented Argon2id defaults (19 MiB, 2 passes, parallelism 1)
 - Remote policy enforcement, multi-host approval, or a durable control plane (the policy store and approval queue are local files)
 - Encrypted transport, network services, or remote state management

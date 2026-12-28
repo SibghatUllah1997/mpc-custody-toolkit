@@ -88,6 +88,8 @@ Notes:
 
 ## FROST threshold signing (Rust)
 
+> **For learning only.** Since December 2026 the [Zcash Foundation FROST crates](https://github.com/ZcashFoundation/frost) used here are in minimal maintenance: security and bug fixes continue, new features do not. FROST rests on elliptic curves, so a large quantum computer could break it, and the authors advise anyone using the crates to plan a move to a post-quantum scheme. Do not start a real deployment on this code.
+
 `frost/` is a Rust crate and CLI built on the Zcash Foundation `frost-secp256k1-tr` crate. Unlike the toy demo in `docs/THRESHOLD.md`, the key is never rebuilt: each signer produces a signature share and the coordinator adds them into one BIP-340 Schnorr signature that verifies against the group's Taproot key.
 
 ```bash

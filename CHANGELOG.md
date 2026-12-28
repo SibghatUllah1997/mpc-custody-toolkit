@@ -1,3 +1,7 @@
+## 2026-12-29
+
+- Say clearly that the FROST crate is for learning only. The Zcash Foundation crates it uses are now in minimal maintenance and their authors advise planning a move to post-quantum schemes; `README.md`, `docs/FROST.md` and `THREAT_MODEL.md` explain what that means for this code.
+
 ## 2026-12-16
 
 - New Rust crate `frost/` with the `frost-custody` CLI for FROST threshold signing over secp256k1, built on the Zcash Foundation `frost-secp256k1-tr` crate. `dkg` runs a dealerless t-of-n key generation (default 2-of-3) and `dealer` the simpler trusted-dealer path; both write the group key and its `bc1p` / `tb1p` address.
