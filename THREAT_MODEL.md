@@ -5,6 +5,7 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 ## Assets
 - Private key material and Shamir shares derived from a secp256k1 private key
 - CLI inputs/outputs and on-disk share backups (plain JSON or Argon2id + AES-256-GCM)
+- FROST key shares from the Rust `frost/` crate, stored as Argon2id + XChaCha20-Poly1305 files (see `docs/FROST.md`)
 - Air-gap request and response files, pending-approval queue files, and the append-only JSONL audit log
 
 ## Trust and Environment Assumptions
@@ -12,7 +13,7 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 - Air-gap signing uses two machines that share files only by sneakernet (USB, SD card). The offline machine never has a network path to the online one
 - The operator reads the offline signing prompt before confirming. Request checksums catch copy damage; they are not a MAC
 - No hostile co-tenants on either machine (not hardened for multitenancy)
-- Node.js 20+ runtime with audited crypto libraries (`@noble/*`, `@scure/*`)
+- Node.js 20+ runtime with audited crypto libraries (`@noble/*`, `@scure/*`); the `frost/` crate uses the Zcash Foundation FROST crates and RustCrypto
 - No persistent network service; the CLI runs as an offline tool
 
 ## Adversaries Considered
@@ -21,18 +22,20 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 - Duplicate or malformed shares during reconstruction (validated and rejected)
 - Replay of an approver receipt onto a different request id or digest (domain-separated receipt hashes)
 - A signature file bound to the wrong request id, digest, or public key (air-gap verify fails closed)
+- One malicious FROST signer: it cannot sign alone, and a bad signature share is caught at aggregation with its sender named
 
 ## Adversaries Out of Scope (v0.2)
 - Active malware on either host (keyloggers, memory scrapers, rootkits)
 - Side-channel attacks (timing, cache, EM/power analysis)
 - Supply-chain compromise of dependencies or toolchain
+- An attacker with a large quantum computer. Every key here is on secp256k1, and the FROST crates are in minimal maintenance for that reason (see `docs/FROST.md`)
 - Targeted physical attacks against storage media or hardware
 - Remote/network attackers — the toolkit exposes no network surface
 - An operator who confirms an air-gap prompt without reading it, or who copies the wrong request file
 
 ## Non‑Goals (v0.2)
 - Production key ceremonies, HSM/TEE integrations, or chain-native transaction encoding
-- Distributed threshold signing protocols (the 2-of-3 demo still reconstructs, then signs as one party)
+- Threshold signing between separate machines (the TypeScript 2-of-3 demo reconstructs, then signs as one party; the `frost/` CLI never rebuilds the key but runs every signer in one process)
 - Selecting KDF parameters for high-value or online-attack settings beyond the documented Argon2id defaults (19 MiB, 2 passes, parallelism 1)
 - Remote policy enforcement, multi-host approval, or a durable control plane (the policy store and approval queue are local files)
 - Encrypted transport, network services, or remote state management

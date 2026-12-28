@@ -90,3 +90,15 @@ Focus: SLIP-132 watch-only exports and BIP-380 descriptors, so an account that a
 
 65. [x] Accept SLIP-132 extended public keys (ypub/zpub and testnet upub/vpub) in watch-only listing, find, and ownership checks, and infer the script type from the prefix. (2026‑12‑15)
 66. [x] Encode BIP-380 output descriptors (`pkh`, `sh(wpkh)`, `wpkh`, `tr`) from an xpub so a watch-only account can be imported elsewhere. (2026‑12‑15)
+
+## Phase 6
+
+Focus: real threshold signing, where the key is never rebuilt. FROST comes from the Zcash Foundation `frost-secp256k1-tr` crate in a small Rust crate (`frost/`), since there is no audited FROST library for TypeScript. This project remains educational and is not for real funds.
+
+67. [x] Add FROST key generation (DKG and trusted dealer) with key-path Taproot addresses for the group key. (2026‑12‑16)
+68. [x] Add two-round FROST signing where each signer checks its policy and the request digest before releasing a share. (2026‑12‑16)
+69. [x] Store FROST shares encrypted at rest (Argon2id + XChaCha20-Poly1305) and add proactive share refresh. (2026‑12‑16)
+70. [x] Add the `frost-custody` CLI, tests, and a CI job running fmt, clippy, tests and a 2-of-3 sign/verify. (2026‑12‑16)
+71. [x] Write `docs/FROST.md`: flow, threat model, and trade-offs against threshold ECDSA. (2026‑12‑16)
+72. [ ] Sign a real BIP-341 key-path sighash from a PSBT instead of a request digest.
+73. [ ] Move the DKG and signing rounds onto separate processes that only exchange files.

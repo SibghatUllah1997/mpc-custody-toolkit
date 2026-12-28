@@ -52,3 +52,42 @@ jobs:
           name: coverage-lcov
           path: coverage/lcov.info
           if-no-files-found: error
+
+  frost:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frost
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frost
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: 2-of-3 sign and verify
+        env:
+          FROST_PASSPHRASE: ci-only-passphrase
+        run: |
+          bin=target/debug/frost-custody
+          dir=$(mktemp -d)
+          echo '{"id":"ci-1","destination":"bc1qcold","amount_sats":1000,"approvers":["ops","risk"]}' > "$dir/request.json"
+          echo '{"max_amount_sats":5000,"allowed_destinations":["bc1qcold"],"required_approvers":2}' > "$dir/policy.json"
+          $bin dkg --out-dir "$dir/vault"
+          $bin sign --group "$dir/vault/group.json" --shares "$dir/vault/share-1.json,$dir/vault/share-3.json" \
+            --request "$dir/request.json" --policy "$dir/policy.json" --out "$dir/sig.json"
+          $bin verify --group "$dir/vault/group.json" --signature "$dir/sig.json" --request "$dir/request.json"
+          if $bin sign --group "$dir/vault/group.json" --shares "$dir/vault/share-2.json" --request "$dir/request.json"; then
+            echo "one share should not be able to sign"
+            exit 1
+          fi
