@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { generateKeyPair } from '../src/crypto/secp256k1';
 import {
   addDecimalInteger,
   freezePolicy,
@@ -9,6 +10,7 @@ import {
   validatePolicy,
   type Policy,
 } from '../src/policy';
+import { bytesToHex } from '../src/utils/bytes';
 
 function sample(overrides: Partial<Policy> = {}): Policy {
   return {
@@ -117,6 +119,34 @@ describe('validatePolicy', () => {
     expect(() =>
       validatePolicy(sample({ limits: [{ asset: 'ETH', maxValue: '100', maxWindowValue: '500' }] }))
     ).toThrow(/must be set together/);
+  });
+});
+
+describe('signer public keys', () => {
+  const alice = bytesToHex(generateKeyPair().publicKey);
+  const bob = bytesToHex(generateKeyPair().publicKey);
+
+  it('keeps keys as lowercase hex and leaves signers without one alone', () => {
+    const frozen = freezePolicy(
+      sample({ signers: [{ id: 'alice', publicKey: alice.toUpperCase() }, { id: 'bob' }], threshold: 2 })
+    );
+    expect(frozen.signers).toEqual([{ id: 'alice', publicKey: alice }, { id: 'bob' }]);
+  });
+
+  it('rejects a bad key, and one key listed under two names', () => {
+    expect(() =>
+      validatePolicy(sample({ signers: [{ id: 'alice', publicKey: 'aa' }], threshold: 1 }))
+    ).toThrow(/expected 33 bytes/);
+    expect(() =>
+      validatePolicy(
+        sample({ signers: [{ id: 'alice', publicKey: alice }, { id: 'bob', publicKey: alice }], threshold: 2 })
+      )
+    ).toThrow(/signers\[1\] reuses the public key/);
+    expect(() =>
+      validatePolicy(
+        sample({ signers: [{ id: 'alice', publicKey: alice }, { id: 'bob', publicKey: bob }], threshold: 2 })
+      )
+    ).not.toThrow();
   });
 });
 

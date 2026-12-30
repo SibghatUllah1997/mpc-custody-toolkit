@@ -5,6 +5,7 @@ A custody policy names who may approve a sign request, how many of them must agr
 ## Policy shape
 
 - `id` / signer `id`: lowercase letter, then letters, digits, or hyphens
+- Optional signer `publicKey`: compressed secp256k1 key as 66 hex characters. Signed receipts only count for signers that have one. The same key cannot be listed for two signers.
 - `threshold`: integer from 1 through the signer count
 - `limits`: unique asset codes (`ETH`, `BTC`, or `*` as a catch-all) with a canonical decimal `maxValue`
 - Optional `allowTo` / `denyTo` on a limit: lists of 1..32 byte hex addresses (0x optional, stored lowercase). At most 64 each. The same address cannot appear on both lists. An empty `allowTo` denies every destination.
@@ -41,7 +42,7 @@ A limit may set `windowSeconds` and `maxWindowValue` together. Evaluation stays 
 
 ### Signed receipts
 
-String approval ids are enough for a demo. For a local pending queue, each listed signer attaches an ECDSA receipt over the whole item (`Queue.issueReceipt`). Pre-sign accepts `queueItem` and will not run policy until `threshold` distinct receipts verify. See [QUEUE.md](QUEUE.md).
+String approval ids are enough for a demo. For a local pending queue, each listed signer attaches an ECDSA receipt over the whole item (`Queue.issueReceipt`). Pre-sign accepts `queueItem` and will not run policy until `threshold` distinct receipts verify. It then compares the key behind each receipt with the signer's `publicKey` in the policy, because the queue file names its own approvers and whoever writes it could name themselves. A different key stops with `signer-key-mismatch`, a signer without a key with `signer-key-required`, and a signer the policy does not list with `unknown-signer`. See [QUEUE.md](QUEUE.md).
 
 ## Audit log
 
@@ -74,8 +75,12 @@ Carry the snapshot to the offline machine and pass it to `airgap-sign --policy-s
 
 A leftover policy file can be overwritten by anyone who can write the disk. `policy-replace` will not do that until a k-of-n receipt set has been collected for that exact edit.
 
-`policy-replace-request` writes a `policy-replace` file bound to the SHA-256 of both the current and the proposed policy. Approvers add compact ECDSA receipts with `policy-replace-receipt` (the same `id:pubkey` list shape as the approval queue, under a separate domain so a transfer receipt cannot be reused). `policy-replace --current --next --request` overwrites the current file only when the threshold is met and both files still match those digests. An optional `--ttl` / `--expires` refuses leftover requests after the deadline.
+`policy-replace-request` writes a `policy-replace` file bound to the SHA-256 of both the current and the proposed policy. Approvers add compact ECDSA receipts with `policy-replace-receipt` (under a separate domain from the approval queue, so a transfer receipt cannot be reused). `policy-replace --current --next --request` overwrites the current file only when the threshold is met and both files still match those digests. An optional `--ttl` / `--expires` refuses leftover requests after the deadline.
 
-Before anyone signs, `policy-diff --current --next` prints what the edit would change: the threshold, signers added or removed, per-asset limits and allowlists, and signer rate limits. It reads the same two files and writes nothing; `--json` gives the structured list. `policy-replace-request` includes the same list as `changes` in its output, and warns when the policy id differs. Allowlists and denylists are compared as sets, so reordering an address list is not a change.
+The approvers come from the current policy: every signer with a `publicKey`, or the subset given as `--approvers id:pubkey,...`. An approver the current policy does not list, a key that differs from the policy, or a threshold below the policy's own is refused when the request is made and again when it is applied. Each receipt signs the threshold, the deadline, and its own signing time along with both digests.
 
-Default `--threshold` is the current policy's threshold. Receipts are stored on the request file itself.
+This guards the replace step, not the disk. Someone who can overwrite the policy file itself does not need `policy-replace`, so keep the policy where the signing host only reads it, or use a signed snapshot (above). A policy whose signers have no keys yet cannot approve its own replacement: add the keys by hand once, after checking each one with its owner.
+
+Before anyone signs, `policy-diff --current --next` prints what the edit would change: the threshold, signers added or removed, signer public keys, per-asset limits and allowlists, and signer rate limits. It reads the same two files and writes nothing; `--json` gives the structured list. `policy-replace-request` includes the same list as `changes` in its output, and warns when the policy id differs. Allowlists and denylists are compared as sets, so reordering an address list is not a change.
+
+Default `--threshold` is the current policy's threshold; it can be raised, not lowered. Receipts are stored on the request file itself.

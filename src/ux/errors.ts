@@ -111,8 +111,12 @@ const HINTS: Array<{ test: RegExp; hint: string }> = [
     hint: 'Pass --next with the proposed policy JSON.',
   },
   {
-    test: /policy-replace-request requires --approvers/,
-    hint: 'Pass --approvers as id:pubkey pairs, the same shape as queue-create.',
+    test: /lists no signer public keys|has no publicKey for/,
+    hint: 'Add each signer\'s compressed public key as publicKey in the policy file, after checking it with that person.',
+  },
+  {
+    test: /does not use the key policy .* lists/,
+    hint: 'Compare the key with the one in the policy. If nobody changed it on purpose, treat the file as tampered with.',
   },
   {
     test: /cannot replace policy: need .* more receipt/,

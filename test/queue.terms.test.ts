@@ -165,3 +165,18 @@ describe('version 1 items', () => {
     expect(() => decodeApprovalItem(v1((d) => void (d.threshold = 1)))).toThrow(/checksum mismatch/);
   });
 });
+
+describe('approver keys', () => {
+  it('refuses one key listed under two names', () => {
+    expect(() =>
+      encodeApprovalItem({
+        threshold: 2,
+        approvers: [
+          { id: 'alice', publicKey: alice.publicKey },
+          { id: 'bob', publicKey: alice.publicKey },
+        ],
+        tx: TX,
+      })
+    ).toThrow(/approvers\[1\] reuses the public key/);
+  });
+});

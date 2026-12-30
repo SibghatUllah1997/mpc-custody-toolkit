@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { runPreSign } from '../src/presign';
 import type { Policy } from '../src/policy';
 import { addReceipt, encodeApprovalItem, issueReceipt, type ApprovalItem } from '../src/queue';
-import { generateKeyPair } from '../src/crypto/secp256k1';
+import { generateKeyPair, type KeyPair } from '../src/crypto/secp256k1';
 import type { Transaction } from '../src/tx';
+import { bytesToHex } from '../src/utils/bytes';
 
 const policy: Policy = {
   id: 'vault-main',
@@ -15,6 +16,30 @@ const policy: Policy = {
     { asset: '*', maxValue: '10' },
   ],
 };
+
+/** The same policy with a public key listed for each given signer. */
+function policyWithKeys(keys: Record<string, KeyPair>): Policy {
+  return {
+    ...policy,
+    signers: policy.signers.map((s) => (keys[s.id] ? { ...s, publicKey: bytesToHex(keys[s.id].publicKey) } : s)),
+  };
+}
+
+/** A queue item with receipts from alice and bob, signed by whatever keys are passed in. */
+function signedItem(alice: KeyPair, bob: KeyPair): ApprovalItem {
+  let item = JSON.parse(
+    encodeApprovalItem({
+      threshold: 2,
+      approvers: [
+        { id: 'alice', publicKey: alice.publicKey },
+        { id: 'bob', publicKey: bob.publicKey },
+      ],
+      tx: tx(),
+    })
+  ) as ApprovalItem;
+  item = addReceipt(item, issueReceipt(item, 'alice', alice.privateKey));
+  return addReceipt(item, issueReceipt(item, 'bob', bob.privateKey));
+}
 
 function tx(overrides: Partial<Transaction> = {}): Transaction {
   return {
@@ -266,7 +291,7 @@ describe('runPreSign', () => {
     item = addReceipt(item, issueReceipt(item, 'bob', bob.privateKey));
     const result = runPreSign({
       tx: tx(),
-      policy,
+      policy: policyWithKeys({ alice, bob }),
       asset: 'ETH',
       approvals: [],
       queueItem: item,
@@ -331,7 +356,7 @@ describe('runPreSign', () => {
     item = addReceipt(item, issueReceipt(item, 'bob', bob.privateKey, tReady), tReady);
     const waiting = runPreSign({
       tx: tx(),
-      policy,
+      policy: policyWithKeys({ alice, bob }),
       asset: 'ETH',
       approvals: [],
       queueItem: item,
@@ -344,7 +369,7 @@ describe('runPreSign', () => {
 
     const done = runPreSign({
       tx: tx(),
-      policy,
+      policy: policyWithKeys({ alice, bob }),
       asset: 'ETH',
       approvals: [],
       queueItem: item,
@@ -376,5 +401,52 @@ describe('runPreSign', () => {
     expect(result.ok).toBe(false);
     expect(result.reasons[0]).toMatchObject({ stage: 'approval', code: 'digest-mismatch' });
   });
-});
 
+  it('refuses a ready queue item signed with keys the policy does not list', () => {
+    const alice = generateKeyPair();
+    const bob = generateKeyPair();
+    // Someone with write access builds the item under the right names, with their own keys.
+    const forged = signedItem(generateKeyPair(), generateKeyPair());
+    const result = runPreSign({
+      tx: tx(),
+      policy: policyWithKeys({ alice, bob }),
+      asset: 'ETH',
+      approvals: [],
+      queueItem: forged,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.policy).toBeUndefined();
+    expect(result.queue?.ready).toBe(true);
+    expect(result.reasons).toEqual([expect.objectContaining({ stage: 'approval', code: 'signer-key-mismatch' })]);
+  });
+
+  it('refuses a queue item when only one of the counted keys is wrong', () => {
+    const alice = generateKeyPair();
+    const bob = generateKeyPair();
+    const result = runPreSign({
+      tx: tx(),
+      policy: policyWithKeys({ alice, bob }),
+      asset: 'ETH',
+      approvals: [],
+      queueItem: signedItem(alice, generateKeyPair()),
+    });
+    expect(result.reasons).toEqual([
+      expect.objectContaining({ code: 'signer-key-mismatch', message: expect.stringContaining('bob') }),
+    ]);
+  });
+
+  it('refuses receipts from a signer the policy has no key for', () => {
+    const alice = generateKeyPair();
+    const bob = generateKeyPair();
+    const result = runPreSign({
+      tx: tx(),
+      policy: policyWithKeys({ alice }),
+      asset: 'ETH',
+      approvals: [],
+      queueItem: signedItem(alice, bob),
+    });
+    expect(result.reasons).toEqual([
+      expect.objectContaining({ stage: 'approval', code: 'signer-key-required', message: expect.stringContaining('bob') }),
+    ]);
+  });
+});

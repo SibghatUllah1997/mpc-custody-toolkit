@@ -125,6 +125,7 @@ import {
   inspectPolicyReplace,
   issuePolicyReplaceReceipt,
   readSpendLog,
+  policyApprovers,
   replacePolicy,
   signPolicySnapshot,
   spendActivityFromLog,
@@ -1514,7 +1515,8 @@ export async function runPolicyVerify(
 export type PolicyReplaceRequestArgs = {
   current: string;
   next: string;
-  approvers: string;
+  /** Subset of the current policy's signers; all signers with a key when omitted. */
+  approvers?: string;
   out: string;
   threshold?: number;
   ttl?: string;
@@ -1525,11 +1527,10 @@ export function parsePolicyReplaceRequestArgs(args: ParsedArgs): PolicyReplaceRe
   const parsed: PolicyReplaceRequestArgs = {
     current: requireFlagString(args, 'current', { message: 'policy-replace-request requires --current <file>' }),
     next: requireFlagString(args, 'next', { message: 'policy-replace-request requires --next <file>' }),
-    approvers: requireFlagString(args, 'approvers', {
-      message: 'policy-replace-request requires --approvers id:pubkey,...',
-    }),
     out: requireFlagString(args, 'out', { message: 'policy-replace-request requires --out <file>' }),
   };
+  const approvers = optionalFlagString(args, 'approvers');
+  if (approvers !== undefined) parsed.approvers = approvers;
   const threshold = optionalFlagInt(args, 'threshold', ['t']);
   if (threshold !== undefined) parsed.threshold = threshold;
   const ttl = optionalFlagString(args, 'ttl');
@@ -1590,7 +1591,14 @@ export async function runPolicyReplaceRequest(
   const now = clock?.now ?? new Date();
   const current = loadPolicyJson(await readFile(parsed.current, 'utf8'));
   const next = loadPolicyJson(await readFile(parsed.next, 'utf8'));
-  const approvers = parseApproverList(parsed.approvers);
+  const approvers = parsed.approvers !== undefined ? parseApproverList(parsed.approvers) : policyApprovers(current);
+  if (approvers.length === 0) {
+    throw new InputError(
+      'missing-value',
+      'current policy lists no signer public keys; add publicKey to its signers first',
+      'current'
+    );
+  }
   const threshold = parsed.threshold ?? current.threshold;
   let expiresAt = parsed.expiresAt;
   if (parsed.ttl !== undefined) expiresAt = deadlineFromTtl(parsed.ttl, now);
@@ -1898,7 +1906,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit policy-export --policy <policy.json> --key-file <path> --out <snapshot.json> [--ttl 1h | --expires <utc>] [--json]');
   console.error('  mpc-toolkit policy-verify --snapshot <snapshot.json> --pubkey <hex> [--json]');
   console.error('  mpc-toolkit policy-diff --current <policy.json> --next <policy.json> [--json]');
-  console.error('  mpc-toolkit policy-replace-request --current <policy.json> --next <policy.json> --approvers id:pubkey,... --out <request.json> [--threshold <k>] [--ttl 1h | --expires <utc>] [--json]');
+  console.error('  mpc-toolkit policy-replace-request --current <policy.json> --next <policy.json> [--approvers id:pubkey,...] --out <request.json> [--threshold <k>] [--ttl 1h | --expires <utc>] [--json]');
   console.error('  mpc-toolkit policy-replace-receipt --request <request.json> --signer <id> --key-file <path> [--json]');
   console.error('  mpc-toolkit policy-replace --current <policy.json> --next <policy.json> --request <request.json> [--out <policy.json>] [--json]');
   console.error('  mpc-toolkit bench [--iterations <n>] [--threshold <t>] [--total <n>] [--warmup <n>] [--json]');

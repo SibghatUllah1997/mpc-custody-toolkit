@@ -9,6 +9,11 @@ export type PolicyId = string;
 export type Signer = {
   id: string;
   label?: string;
+  /**
+   * Compressed secp256k1 public key, 66 lowercase hex chars. Needed for signed
+   * receipts: only a receipt from this key counts as this signer.
+   */
+  publicKey?: string;
 };
 
 export type SpendLimit = {

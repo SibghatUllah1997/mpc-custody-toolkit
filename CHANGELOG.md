@@ -3,6 +3,9 @@
 - Approver receipts now sign the whole queue item: threshold, approver keys, deadline, delay, and the signing time, not just the request id and digest. Before, anyone who could edit `queue.json` could turn a 2-of-3 item with one receipt into a ready 1-of-3 item, or drop its delay or deadline, because the file checksum can be recomputed. Such an edit now makes the receipts fail and the file refuse to load.
 - The ready-delay is counted from the signed time of the k-th receipt. `readyAt` is no longer stored on the item, so it cannot be backdated; `queue-status` still prints it.
 - `approval-item` files move to version 2. Version 1 files load without their receipts, so approvers have to sign again. `Queue.receiptDigest` takes the item's terms and the signing time.
+- Policy signers can list a `publicKey`, and signed receipts only count when they come from that key. Before, a queue item named its own approver keys, so an item listing the attacker's keys under the names `alice` and `bob` passed pre-sign. `runPreSign` now stops with `signer-key-mismatch`, `signer-key-required` or `unknown-signer`. **Policies used with `queueItem` need signer keys.**
+- `policy-replace` takes its approvers and lowest threshold from the current policy, checked when the request is made and again when it is applied. `--approvers` is now optional and can only pick a subset. Replace receipts also sign the threshold, the deadline and the signing time; `policy-replace` files move to version 2 and version 1 files load without their receipts.
+- One public key can no longer be listed under two names in a policy, a queue item or a replace request. `policy-diff` shows changed signer keys.
 
 ## 2026-12-29
 

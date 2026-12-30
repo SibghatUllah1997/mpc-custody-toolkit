@@ -1,3 +1,4 @@
+import { normalizePublicKeyHex } from '../queue/hash.js';
 import { parseDecimalInteger } from './amount.js';
 import { freezeDestinationList } from './destination.js';
 import { freezeSignerRateLimit, validateSignerRateLimit } from './ratelimit.js';
@@ -29,7 +30,7 @@ export function isAssetCode(value: unknown): value is string {
   return typeof value === 'string' && ASSET.test(value);
 }
 
-function validateSigner(signer: Signer, index: number, seen: Set<string>): void {
+function validateSigner(signer: Signer, index: number, seen: Set<string>, keys: Set<string>): void {
   assert(signer && typeof signer === 'object', `signers[${index}] must be an object`);
   assert(isSignerId(signer.id), `signers[${index}].id is not a valid signer id`);
   assert(!seen.has(signer.id), `duplicate signer id: ${signer.id}`);
@@ -41,6 +42,13 @@ function validateSigner(signer: Signer, index: number, seen: Set<string>): void 
         signer.label.length <= MAX_LABEL_LENGTH,
       `signers[${index}].label must be 1..${MAX_LABEL_LENGTH} characters`
     );
+  }
+  if (signer.publicKey !== undefined) {
+    assert(typeof signer.publicKey === 'string', `signers[${index}].publicKey must be a hex string`);
+    const key = normalizePublicKeyHex(signer.publicKey);
+    // One key under two names would let one person meet a threshold of two.
+    assert(!keys.has(key), `signers[${index}] reuses the public key of another signer`);
+    keys.add(key);
   }
 }
 
@@ -85,8 +93,9 @@ export function validatePolicy(policy: Policy): void {
     `policy.signers must have 1..${MAX_SIGNERS} entries`
   );
   const signerIds = new Set<string>();
+  const signerKeys = new Set<string>();
   for (let i = 0; i < policy.signers.length; i++) {
-    validateSigner(policy.signers[i], i, signerIds);
+    validateSigner(policy.signers[i], i, signerIds, signerKeys);
   }
   assert(
     Number.isInteger(policy.threshold) &&
@@ -113,6 +122,7 @@ export function freezePolicy(policy: Policy): Policy {
     signers: policy.signers.map((s) => {
       const signer: Signer = { id: s.id };
       if (s.label !== undefined) signer.label = s.label;
+      if (s.publicKey !== undefined) signer.publicKey = normalizePublicKeyHex(s.publicKey);
       return Object.freeze(signer);
     }),
     limits: policy.limits.map((l, i) => {

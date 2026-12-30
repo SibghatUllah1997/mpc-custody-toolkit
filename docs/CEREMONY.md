@@ -21,7 +21,7 @@ Educational walkthroughs only. Do not use this toolkit with real funds.
 1. `mpc-toolkit queue-create --file queue.json --threshold 2 --approvers alice:<pubkey>,bob:<pubkey> --tx '<json>' --ttl 1h --delay 15m`
 2. Each approver: `mpc-toolkit queue-receipt --file queue.json --signer alice --key-file alice.key`
 3. `mpc-toolkit queue-status --file queue.json --json` until `ready` is true (after k receipts and the delay).
-4. Pass the sealed item as `queueItem` to `PreSign.runPreSign`. Policy does not run until the item is ready.
+4. Pass the sealed item as `queueItem` to `PreSign.runPreSign`. Policy does not run until the item is ready and each receipt's key matches that signer's `publicKey` in the policy.
 
 ## 4. Air-gap sign
 

@@ -24,6 +24,6 @@ mpc-toolkit queue-status --file queue.json --json
 
 Once `expiresAt` has passed, receipts no longer count: status is not ready, new receipts are refused, and `queue-status` / `queue-receipt` drop stored receipts from the file. Items without `expiresAt` never expire on their own. Items without `--delay` become ready as soon as k receipts verify.
 
-Pass a sealed item as `queueItem` to `PreSign.runPreSign`. Receipt signer ids become the approvals; a queue that is not ready (missing receipts, expired, or still in its delay) stops the pipeline at the approval stage.
+Pass a sealed item as `queueItem` to `PreSign.runPreSign`. Receipt signer ids become the approvals; a queue that is not ready (missing receipts, expired, or still in its delay) stops the pipeline at the approval stage. So does a receipt whose key is not the `publicKey` the policy lists for that signer: the item names its own approvers, so on its own it only shows that some keys signed. See [POLICY.md](POLICY.md).
 
 Library entry: `import { Queue } from 'mpc-custody-toolkit'`.

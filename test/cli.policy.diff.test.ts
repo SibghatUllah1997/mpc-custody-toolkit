@@ -91,10 +91,12 @@ describe('policy-diff CLI', () => {
       expect(text.stdout.trim()).toBe('threshold: 2 -> 1');
 
       const out = join(dir, 'request.json');
-      const pub = bytesToHex(generateKeyPair().publicKey);
+      const signers = current.signers.map((s) => ({ ...s, publicKey: bytesToHex(generateKeyPair().publicKey) }));
+      writeFileSync(a, JSON.stringify({ ...current, signers }));
+      writeFileSync(b, JSON.stringify({ ...current, signers, threshold: 1 }));
       const res = spawnSync(
         process.execPath,
-        [built, 'policy-replace-request', '--current', a, '--next', b, '--approvers', `alice:${pub},bob:${pub}`, '--out', out, '--json'],
+        [built, 'policy-replace-request', '--current', a, '--next', b, '--out', out, '--json'],
         { encoding: 'utf8' }
       );
       expect(res.status).toBe(0);

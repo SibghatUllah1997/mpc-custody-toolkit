@@ -8,9 +8,10 @@ import type { Policy, SignerRateLimit, SpendLimit } from './types.js';
 export type PolicyChange =
   | { kind: 'name'; from: string; to: string }
   | { kind: 'threshold'; from: number; to: number }
-  | { kind: 'signer-added'; signerId: string }
+  | { kind: 'signer-added'; signerId: string; publicKey?: string }
   | { kind: 'signer-removed'; signerId: string }
   | { kind: 'signer-label'; signerId: string; from?: string; to?: string }
+  | { kind: 'signer-key'; signerId: string; from?: string; to?: string }
   | { kind: 'limit-added'; asset: string }
   | { kind: 'limit-removed'; asset: string }
   | { kind: 'limit-changed'; asset: string; field: LimitField; from?: string; to?: string }
@@ -56,7 +57,10 @@ export function diffPolicies(current: Policy, next: Policy): PolicyDiff {
   const before = byId(current.signers);
   const after = byId(next.signers);
   for (const id of [...after.keys()].filter((key) => !before.has(key)).sort()) {
-    changes.push({ kind: 'signer-added', signerId: id });
+    const added: PolicyChange = { kind: 'signer-added', signerId: id };
+    const publicKey = after.get(id)?.publicKey;
+    if (publicKey !== undefined) added.publicKey = publicKey.toLowerCase();
+    changes.push(added);
   }
   for (const id of [...before.keys()].filter((key) => !after.has(key)).sort()) {
     changes.push({ kind: 'signer-removed', signerId: id });
@@ -65,6 +69,9 @@ export function diffPolicies(current: Policy, next: Policy): PolicyDiff {
     const from = before.get(id)?.label;
     const to = after.get(id)?.label;
     if (from !== to) changes.push({ kind: 'signer-label', signerId: id, from, to });
+    const oldKey = before.get(id)?.publicKey?.toLowerCase();
+    const newKey = after.get(id)?.publicKey?.toLowerCase();
+    if (oldKey !== newKey) changes.push({ kind: 'signer-key', signerId: id, from: oldKey, to: newKey });
   }
 
   const limitsBefore = new Map(current.limits.map((limit) => [limit.asset, limit]));
@@ -115,11 +122,15 @@ export function describePolicyChange(change: PolicyChange): string {
     case 'threshold':
       return `threshold: ${change.from} -> ${change.to}`;
     case 'signer-added':
-      return `signer added: ${change.signerId}`;
+      return change.publicKey === undefined
+        ? `signer added: ${change.signerId}`
+        : `signer added: ${change.signerId} (key ${change.publicKey})`;
     case 'signer-removed':
       return `signer removed: ${change.signerId}`;
     case 'signer-label':
       return `signer ${change.signerId} label: ${shown(change.from)} -> ${shown(change.to)}`;
+    case 'signer-key':
+      return `signer ${change.signerId} public key: ${shown(change.from)} -> ${shown(change.to)}`;
     case 'limit-added':
       return `limit added for ${change.asset}`;
     case 'limit-removed':

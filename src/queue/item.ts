@@ -36,20 +36,30 @@ function freezeTx(tx: Transaction): Transaction {
   return { from: frozen.from, to: frozen.to, value: frozen.value, data: frozen.data };
 }
 
-function freezeApprover(approver: { id: string; publicKey: string | Uint8Array }, index: number, seen: Set<string>): Approver {
+function freezeApprover(
+  approver: { id: string; publicKey: string | Uint8Array },
+  index: number,
+  seen: Set<string>,
+  keys: Set<string>
+): Approver {
   assert(approver && typeof approver === 'object', `approvers[${index}] must be an object`);
   assert(isSignerId(approver.id), `approvers[${index}].id is not a valid signer id`);
   assert(!seen.has(approver.id), `duplicate approver id: ${approver.id}`);
   seen.add(approver.id);
-  return { id: approver.id, publicKey: normalizePublicKeyHex(approver.publicKey) };
+  const publicKey = normalizePublicKeyHex(approver.publicKey);
+  // One key under two names would let one person meet a threshold of two.
+  assert(!keys.has(publicKey), `approvers[${index}] reuses the public key of another approver`);
+  keys.add(publicKey);
+  return { id: approver.id, publicKey };
 }
 
-function freezeApprovers(approvers: ApprovalItemDraft['approvers']): Approver[] {
+export function freezeApprovers(approvers: ApprovalItemDraft['approvers']): Approver[] {
   assert(Array.isArray(approvers), 'approvers must be an array');
   assert(approvers.length >= 1, 'need at least one approver');
   assert(approvers.length <= MAX_SIGNERS, `approvers must have at most ${MAX_SIGNERS} entries`);
   const seen = new Set<string>();
-  return approvers.map((a, i) => freezeApprover(a, i, seen));
+  const keys = new Set<string>();
+  return approvers.map((a, i) => freezeApprover(a, i, seen, keys));
 }
 
 function freezeReceipts(receipts: ApproverReceipt[] | undefined): ApproverReceipt[] {

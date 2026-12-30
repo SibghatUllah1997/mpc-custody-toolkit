@@ -86,6 +86,7 @@ export {
   type PolicyDiff,
   type SignerLimitField,
 } from './diff.js';
+export { checkSignerKey, policyApprovers, type SignerKeyCode, type SignerKeyProblem } from './keys.js';
 export { MemoryPolicyStore } from './store.js';
 export {
   computePoliciesDigestHex,

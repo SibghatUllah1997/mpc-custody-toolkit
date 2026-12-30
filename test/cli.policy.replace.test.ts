@@ -84,8 +84,12 @@ describe('policy-replace CLI', () => {
       const currentFile = join(dir, 'vault.json');
       const nextFile = join(dir, 'vault-new.json');
       const requestFile = join(dir, 'replace.json');
-      writeFileSync(currentFile, JSON.stringify(current));
-      writeFileSync(nextFile, JSON.stringify(next));
+      const signers = [
+        { id: 'alice', publicKey: bytesToHex(alice.publicKey) },
+        { id: 'bob', publicKey: bytesToHex(bob.publicKey) },
+      ];
+      writeFileSync(currentFile, JSON.stringify({ ...current, signers }));
+      writeFileSync(nextFile, JSON.stringify({ ...next, signers }));
       writeFileSync(join(dir, 'alice.key'), bytesToHex(alice.privateKey) + '\n');
       writeFileSync(join(dir, 'bob.key'), bytesToHex(bob.privateKey) + '\n');
 
@@ -154,6 +158,30 @@ describe('policy-replace CLI', () => {
       );
       expect(out).toMatchObject({ ok: true, path: currentFile, policyId: 'vault-main', receiptCount: 2 });
       expect(JSON.parse(readFileSync(currentFile, 'utf8')).limits[0].maxValue).toBe('40');
+    });
+  });
+
+  it('takes the approvers from the current policy when --approvers is left out', async () => {
+    await withDir(async (dir) => {
+      const publicKey = bytesToHex(generateKeyPair().publicKey);
+      const bobKey = bytesToHex(generateKeyPair().publicKey);
+      const signers = [{ id: 'alice', publicKey }, { id: 'bob', publicKey: bobKey }];
+      const paths = { current: join(dir, 'vault.json'), next: join(dir, 'vault-new.json') };
+      writeFileSync(paths.current, JSON.stringify({ ...current, signers }));
+      writeFileSync(paths.next, JSON.stringify({ ...next, signers }));
+      const request = await runPolicyReplaceRequest({ ...paths, out: join(dir, 'replace.json') });
+      expect(request.data.approvers).toEqual(signers);
+      expect(request.data.threshold).toBe(2);
+
+      const foreign = bytesToHex(generateKeyPair().publicKey);
+      await expect(
+        runPolicyReplaceRequest({ ...paths, out: join(dir, 'other.json'), approvers: `alice:${foreign},bob:${bobKey}` })
+      ).rejects.toThrow(/approver alice does not use the key/);
+
+      writeFileSync(paths.current, JSON.stringify(current));
+      await expect(runPolicyReplaceRequest({ ...paths, out: join(dir, 'third.json') })).rejects.toThrow(
+        /lists no signer public keys/
+      );
     });
   });
 });

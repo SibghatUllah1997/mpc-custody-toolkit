@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { generateKeyPair } from '../src/crypto/secp256k1';
 import { describePolicyChange, diffPolicies, formatPolicyDiff, type Policy } from '../src/policy';
+import { bytesToHex } from '../src/utils/bytes';
 
 const base: Policy = {
   id: 'vault-main',
@@ -87,5 +89,18 @@ describe('diffPolicies', () => {
     expect(describePolicyChange({ kind: 'signer-label', signerId: 'bob', from: undefined, to: 'Bob' })).toBe(
       'signer bob label: unset -> Bob'
     );
+  });
+
+  it('shows a changed signer key and the key of a new signer', () => {
+    const [oldKey, newKey, daveKey] = [1, 2, 3].map(() => bytesToHex(generateKeyPair().publicKey));
+    const before: Policy = { ...base, signers: [{ id: 'alice', publicKey: oldKey }, { id: 'bob' }] };
+    const after: Policy = {
+      ...base,
+      signers: [{ id: 'alice', publicKey: newKey }, { id: 'bob' }, { id: 'dave', publicKey: daveKey }],
+    };
+    expect(formatPolicyDiff(diffPolicies(before, after)).split('\n')).toEqual([
+      `signer added: dave (key ${daveKey})`,
+      `signer alice public key: ${oldKey} -> ${newKey}`,
+    ]);
   });
 });

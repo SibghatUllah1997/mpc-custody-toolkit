@@ -21,6 +21,7 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 - Corruption or truncation of backup, request, queue, or audit files (checksums, HMAC-SHA256 on shares, hash-chained audit lines)
 - Duplicate or malformed shares during reconstruction (validated and rejected)
 - Replay of an approver receipt onto a different request, or an edit to the threshold, approvers, deadline, or delay after someone has signed (receipts sign every term of the item)
+- Receipts signed with keys of someone else's choosing: pre-sign and `policy-replace` only count a receipt if its key is the one the policy lists for that signer
 - A signature file bound to the wrong request id, digest, or public key (air-gap verify fails closed)
 - One malicious FROST signer: it cannot sign alone, and a bad signature share is caught at aggregation with its sender named
 
@@ -37,6 +38,7 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 - Production key ceremonies, HSM/TEE integrations, or chain-native transaction encoding
 - Threshold signing between separate machines (the TypeScript 2-of-3 demo reconstructs, then signs as one party; the `frost/` CLI never rebuilds the key but runs every signer in one process)
 - Selecting KDF parameters for high-value or online-attack settings beyond the documented Argon2id defaults (19 MiB, 2 passes, parallelism 1)
+- Someone who can overwrite the policy file itself, unless it is loaded from a signed snapshot whose public key was checked separately
 - Remote policy enforcement, multi-host approval, or a durable control plane (the policy store and approval queue are local files)
 - Encrypted transport, network services, or remote state management
 - Remote spent-request logs, or treating a local spent-request file as a MAC against a hostile operator

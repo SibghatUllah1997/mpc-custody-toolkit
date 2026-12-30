@@ -108,5 +108,5 @@ Focus: real threshold signing, where the key is never rebuilt. FROST comes from 
 Focus: approvals that hold up when someone can edit the files. A checksum only catches copy damage, so anything that decides whether a transfer is approved has to be signed or come from the policy.
 
 74. [x] Sign every term of a queue item in each receipt, and time the ready-delay from the receipts. (2026‑12‑30)
-75. [ ] Take approver keys from the policy, not from the queue or replace file they are supposed to approve.
+75. [x] Take approver keys from the policy, not from the queue or replace file they are supposed to approve. (2026‑12‑30)
 76. [ ] Check a spend and record it in one step, so two transfers cannot both use the same window.

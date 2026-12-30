@@ -1,7 +1,8 @@
 /**
  * A k-of-n receipt set that must be collected before a policy file can be
  * replaced. Receipts bind to both the current and the next policy digests,
- * so a leftover receipt cannot authorize a different edit.
+ * so a leftover receipt cannot authorize a different edit. The approvers and
+ * the lowest threshold come from the current policy, not from the request.
  */
 
 import { sha256 } from '@noble/hashes/sha256';
@@ -16,7 +17,7 @@ import { parseDocument, upgradeDocument, type SchemaSpec } from '../schema/versi
 import { isExpired, parseUtcTimestamp } from '../time/parse.js';
 import { bytesToHex, hexToBytes } from '../utils/bytes.js';
 import { stableStringify } from '../utils/json.js';
-import { isSignerId, MAX_SIGNERS, freezePolicy } from './validate.js';
+import { isSignerId, freezePolicy } from './validate.js';
 import type { Policy } from './types.js';
 import {
   APPROVAL_CHECKSUM_HEX_LENGTH,
@@ -31,14 +32,15 @@ import {
   isRecord,
   newApprovalId,
   normalizeDigestHex,
-  normalizePublicKeyHex,
   utcTimestamp,
 } from '../queue/hash.js';
+import { freezeApprovers } from '../queue/item.js';
 import { freezeReceipt } from '../queue/receipt.js';
+import { checkSignerKey } from './keys.js';
 
 export const POLICY_REPLACE_TYPE = 'policy-replace' as const;
-export const POLICY_REPLACE_VERSION = 1 as const;
-export const POLICY_REPLACE_DOMAIN = 'mpc-custody-toolkit/policy-replace/v1';
+export const POLICY_REPLACE_VERSION = 2 as const;
+export const POLICY_REPLACE_DOMAIN = 'mpc-custody-toolkit/policy-replace/v2';
 export const POLICY_REPLACE_CHECKSUM_HEX_LENGTH = APPROVAL_CHECKSUM_HEX_LENGTH;
 
 export type PolicyReplaceRequestData = {
@@ -86,13 +88,43 @@ export type PolicyReplaceStatus = {
 
 const ID_RE = /^[0-9a-f]{16}$/;
 
+/** v1 -> v2: v1 receipts did not sign the deadline or threshold, so they are dropped. */
+function migrateReplaceV1(doc: Record<string, unknown>): Record<string, unknown> {
+  assert(isRecord(doc.data), 'policy replace request data must be an object');
+  const checksum = doc.checksum;
+  assert(
+    isRecord(checksum) &&
+      checksum.algo === 'sha256' &&
+      typeof checksum.hex === 'string' &&
+      checksum.hex.toLowerCase() === computeApprovalChecksumHex(doc.data),
+    'policy replace checksum mismatch'
+  );
+  const data = { ...doc.data, receipts: [] };
+  return { ...doc, data, checksum: { algo: 'sha256', hex: computeApprovalChecksumHex(data) } };
+}
+
 export const POLICY_REPLACE_SCHEMA: SchemaSpec = {
   type: POLICY_REPLACE_TYPE,
   label: 'policy replace request',
   minVersion: 1,
   currentVersion: POLICY_REPLACE_VERSION,
-  migrations: {},
+  migrations: { 1: migrateReplaceV1 },
 };
+
+/**
+ * Throws unless every approver is a signer of the current policy with the key
+ * that policy lists, and the threshold is not below the policy's own.
+ */
+function assertPolicyAllows(current: Policy, approvers: readonly Approver[], threshold: number): void {
+  for (const approver of approvers) {
+    const problem = checkSignerKey(current, approver);
+    assert(problem === undefined, `cannot replace policy: ${problem?.message}`);
+  }
+  assert(
+    threshold >= current.threshold,
+    `cannot replace policy: threshold ${threshold} is below the current policy's ${current.threshold}`
+  );
+}
 
 /** SHA-256 of the frozen, canonical policy body. */
 export function policyBodyDigest(policy: Policy): string {
@@ -100,12 +132,17 @@ export function policyBodyDigest(policy: Policy): string {
 }
 
 /**
- * Domain-separated hash of one receipt. It includes both policy digests so
- * a receipt for one replacement cannot be replayed onto another.
+ * Domain-separated hash of one receipt. It includes both policy digests, the
+ * threshold, and the deadline, so a receipt for one replacement cannot be
+ * replayed onto another or kept alive past its deadline.
  */
 export function policyReplaceReceiptDigest(input: {
   requestId: string;
   signerId: string;
+  /** When the approver signed. */
+  createdAt: string;
+  expiresAt?: string;
+  threshold: number;
   currentDigest: string;
   nextDigest: string;
 }): Uint8Array {
@@ -115,30 +152,13 @@ export function policyReplaceReceiptDigest(input: {
     domain: POLICY_REPLACE_DOMAIN,
     requestId: input.requestId,
     signerId: input.signerId,
+    signedAt: input.createdAt,
+    expiresAt: input.expiresAt ?? null,
+    threshold: input.threshold,
     currentDigest: normalizeDigestHex(input.currentDigest),
     nextDigest: normalizeDigestHex(input.nextDigest),
   };
   return sha256(new TextEncoder().encode(stableStringify(payload)));
-}
-
-function freezeApprover(
-  approver: { id: string; publicKey: string | Uint8Array },
-  index: number,
-  seen: Set<string>
-): Approver {
-  assert(approver && typeof approver === 'object', `approvers[${index}] must be an object`);
-  assert(isSignerId(approver.id), `approvers[${index}].id is not a valid signer id`);
-  assert(!seen.has(approver.id), `duplicate approver id: ${approver.id}`);
-  seen.add(approver.id);
-  return { id: approver.id, publicKey: normalizePublicKeyHex(approver.publicKey) };
-}
-
-function freezeApprovers(approvers: PolicyReplaceDraft['approvers']): Approver[] {
-  assert(Array.isArray(approvers), 'approvers must be an array');
-  assert(approvers.length >= 1, 'need at least one approver');
-  assert(approvers.length <= MAX_SIGNERS, `approvers must have at most ${MAX_SIGNERS} entries`);
-  const seen = new Set<string>();
-  return approvers.map((a, i) => freezeApprover(a, i, seen));
 }
 
 function freezeReceipts(receipts: ApproverReceipt[] | undefined): ApproverReceipt[] {
@@ -188,6 +208,7 @@ export function buildPolicyReplaceRequest(
     Number.isInteger(draft.threshold) && draft.threshold >= 1 && draft.threshold <= approvers.length,
     `threshold must be an integer in 1..${approvers.length}`
   );
+  assertPolicyAllows(current, approvers, draft.threshold);
   const id = draft.id ?? newApprovalId();
   const createdAt = draft.createdAt ?? utcTimestamp();
   assert(typeof id === 'string' && ID_RE.test(id), 'id must be 16 lowercase hex chars');
@@ -271,9 +292,13 @@ export function issuePolicyReplaceReceipt(
   assert(approver !== undefined, `unknown approver: ${signerId}`);
   const publicKey = getPublicKeyCompressed(privateKey);
   assert(bytesToHex(publicKey) === approver.publicKey, `private key does not match approver ${signerId}`);
+  const createdAt = utcTimestamp(clock);
   const digest = policyReplaceReceiptDigest({
     requestId: request.data.id,
     signerId,
+    createdAt,
+    expiresAt: request.data.expiresAt,
+    threshold: request.data.threshold,
     currentDigest: request.data.currentDigest,
     nextDigest: request.data.nextDigest,
   });
@@ -282,7 +307,7 @@ export function issuePolicyReplaceReceipt(
     signerId,
     publicKey: bytesToHex(publicKey),
     signature: bytesToHex(signature),
-    createdAt: utcTimestamp(clock),
+    createdAt,
   });
 }
 
@@ -297,6 +322,9 @@ export function verifyPolicyReplaceReceipt(request: PolicyReplaceRequest, receip
   const digest = policyReplaceReceiptDigest({
     requestId: request.data.id,
     signerId: frozen.signerId,
+    createdAt: frozen.createdAt,
+    expiresAt: request.data.expiresAt,
+    threshold: request.data.threshold,
     currentDigest: request.data.currentDigest,
     nextDigest: request.data.nextDigest,
   });
@@ -375,7 +403,8 @@ export function inspectPolicyReplace(request: PolicyReplaceRequest, now?: Date):
 
 /**
  * Return the next policy when the request is ready and both files still
- * match the digests the receipts were issued for. Otherwise throw.
+ * match the digests the receipts were issued for, and its approvers are the
+ * current policy's signers. Otherwise throw.
  */
 export function replacePolicy(
   current: Policy,
@@ -392,6 +421,7 @@ export function replacePolicy(
     'current policy does not match the replace request digest'
   );
   assert(nextDigest === request.data.nextDigest, 'next policy does not match the replace request digest');
+  assertPolicyAllows(frozenCurrent, request.data.approvers, request.data.threshold);
   const status = inspectPolicyReplace(request, now);
   if (status.expired) {
     throw new Error(`cannot replace policy: request expiresAt ${request.data.expiresAt} has passed`);

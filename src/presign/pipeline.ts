@@ -1,7 +1,9 @@
 import { evaluatePolicy, matchingLimit } from '../policy/evaluate.js';
-import type { PolicyDecision, SignRequest, SpendLimit } from '../policy/types.js';
+import { checkSignerKey, type SignerKeyProblem } from '../policy/keys.js';
+import type { Policy, PolicyDecision, SignRequest, SpendLimit } from '../policy/types.js';
+import { freezePolicy } from '../policy/validate.js';
 import { inspectApprovalItem } from '../queue/item.js';
-import type { QueueStatus } from '../queue/types.js';
+import type { Approver, QueueStatus } from '../queue/types.js';
 import { simulateTransaction } from '../sim/simulate.js';
 import type { SimulationResult } from '../sim/types.js';
 import { transactionDigest } from '../tx/digest.js';
@@ -87,6 +89,30 @@ function simulationReasons(report: SimulationResult, includeFeeInLimit: boolean 
   ];
 }
 
+/**
+ * The item names its own approver keys, so a verified receipt only shows that
+ * some key signed. Check it is the key the policy lists for that signer.
+ */
+function findKeyProblem(
+  policy: Policy,
+  approvers: readonly Approver[],
+  signerIds: readonly string[]
+): SignerKeyProblem | undefined {
+  let frozen: Policy;
+  try {
+    frozen = freezePolicy(policy);
+  } catch {
+    // The policy stage refuses a broken policy with a better message.
+    return undefined;
+  }
+  for (const approver of approvers) {
+    if (!signerIds.includes(approver.id)) continue;
+    const problem = checkSignerKey(frozen, approver);
+    if (problem) return problem;
+  }
+  return undefined;
+}
+
 function tryQueue(
   input: PreSignInput,
   tx: Transaction
@@ -134,6 +160,8 @@ function tryQueue(
         queue,
       };
     }
+    const problem = findKeyProblem(input.policy, item.data.approvers, queue.signerIds);
+    if (problem) return { reason: { stage: 'approval', ...problem }, queue };
     return { approvals: queue.signerIds, queue };
   } catch (err) {
     return {

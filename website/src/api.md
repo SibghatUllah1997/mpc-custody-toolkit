@@ -22,7 +22,7 @@ Everything below is reachable from the package root, e.g.
 | [Hd](#hd) | 55 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
-| [Policy](#policy) | 118 |
+| [Policy](#policy) | 122 |
 | [PreSign](#presign) | 9 |
 | [Prompt](#prompt) | 9 |
 | [Queue](#queue) | 40 |
@@ -411,6 +411,7 @@ Everything below is reachable from the package root, e.g.
 | `ApprovalEvent` | type | `{ signer: string; at: number; }` |  |
 | `buildPolicyReplaceRequest` | function | `(draft: PolicyReplaceDraft, receipts?: ApproverReceipt[]): PolicyReplaceRequest` |  |
 | `checkApprovalActivity` | function | `(activity: unknown): string \| undefined` | Returns an error message when `activity` is malformed, else undefined. |
+| `checkSignerKey` | function | `(policy: Policy, approver: Approver): SignerKeyProblem \| undefined` | Compare one approver with the policy. |
 | `checkSignerRate` | function | `(limit: SignerRateLimit, signer: string, activity: ApprovalActivity): RateDenial \| undefined` | Check one signer against the limit. |
 | `checkSpendActivity` | function | `(spend: unknown): string \| undefined` | Returns an error message when `spend` is malformed, else undefined. |
 | `checkSpendWindow` | function | `(limit: SpendLimit, request: { asset: string; value: string; }, spend: SpendActivity): DenialReason \| undefined` | Check the matched limit's rolling cap. |
@@ -469,10 +470,10 @@ Everything below is reachable from the package root, e.g.
 | `parseDecimalInteger` | function | `(value: string, name: string): bigint` |  |
 | `Policy` | type | `{ id: PolicyId; name: string; signers: Signer[]; threshold: number; limits: SpendLimit[]; signerLimits?: SignerRateLimit; }` |  |
 | `POLICY_REPLACE_CHECKSUM_HEX_LENGTH` | const | `16` |  |
-| `POLICY_REPLACE_DOMAIN` | const | `'mpc-custody-toolkit/policy-replace/v1'` |  |
+| `POLICY_REPLACE_DOMAIN` | const | `'mpc-custody-toolkit/policy-replace/v2'` |  |
 | `POLICY_REPLACE_SCHEMA` | const | `SchemaSpec` |  |
 | `POLICY_REPLACE_TYPE` | const | `'policy-replace'` |  |
-| `POLICY_REPLACE_VERSION` | const | `1` |  |
+| `POLICY_REPLACE_VERSION` | const | `2` |  |
 | `POLICY_SNAPSHOT_DOMAIN` | const | `'mpc-custody-toolkit/policy-snapshot/v1'` |  |
 | `POLICY_SNAPSHOT_SCHEMA` | const | `SchemaSpec` |  |
 | `POLICY_SNAPSHOT_TYPE` | const | `'policy-snapshot'` |  |
@@ -480,13 +481,14 @@ Everything below is reachable from the package root, e.g.
 | `POLICY_STORE_SCHEMA` | const | `SchemaSpec` |  |
 | `POLICY_STORE_TYPE` | const | `'policy-store'` |  |
 | `POLICY_STORE_VERSION` | const | `2` | Version written by `encodeStore`. |
+| `policyApprovers` | function | `(policy: Policy): Approver[]` | The policy's signers that have a key, in the shape queue items use. |
 | `policyBodyDigest` | function | `(policy: Policy): string` | SHA-256 of the frozen, canonical policy body. |
-| `PolicyChange` | type | `{ kind: 'name'; from: string; to: string; } \| { kind: 'threshold'; from: number; to: number; } \| { kind: 'signer-added'; signerId: string; } \| { kind: 'signer-…` |  |
+| `PolicyChange` | type | `{ kind: 'name'; from: string; to: string; } \| { kind: 'threshold'; from: number; to: number; } \| { kind: 'signer-added'; signerId: string; publicKey?: string;…` |  |
 | `PolicyDecision` | type | `{ allowed: boolean; reasons: DenialReason[]; matchedLimit?: SpendLimit; approvalCount: number; }` |  |
 | `PolicyDiff` | type | `{ same: boolean; idChanged: boolean; fromId: string; toId: string; changes: PolicyChange[]; }` |  |
 | `PolicyId` | type | `string` | Policy id: lowercase letter, then letters, digits, or hyphens (max 64). |
 | `PolicyReplaceDraft` | type | `{ current: Policy; next: Policy; approvers: Array<{ id: string; publicKey: string \| Uint8Array; }>; threshold: number; id?: string; createdAt?: string; expires…` |  |
-| `policyReplaceReceiptDigest` | function | `(input: { requestId: string; signerId: string; currentDigest: string; nextDigest: string; }): Uint8Array<ArrayBufferLike>` | Domain-separated hash of one receipt. |
+| `policyReplaceReceiptDigest` | function | `(input: { requestId: string; signerId: string; createdAt: string; expiresAt?: string \| undefined; threshold: number; currentDigest: string; nextDigest: string;…` | Domain-separated hash of one receipt. |
 | `PolicyReplaceRequest` | type | `{ version: typeof POLICY_REPLACE_VERSION; type: typeof POLICY_REPLACE_TYPE; data: PolicyReplaceRequestData; checksum: { algo: 'sha256'; hex: string; }; }` |  |
 | `PolicyReplaceRequestData` | type | `{ id: string; createdAt: string; expiresAt?: string; threshold: number; currentDigest: string; nextDigest: string; approvers: Approver[]; receipts: ApproverRec…` |  |
 | `PolicyReplaceStatus` | type | `{ ready: boolean; id: string; threshold: number; receiptCount: number; needed: number; signerIds: string[]; expired: boolean; currentDigest: string; nextDigest…` |  |
@@ -497,8 +499,10 @@ Everything below is reachable from the package root, e.g.
 | `PolicyStoreSnapshotV2` | type | `{ version: 2; type: typeof POLICY_STORE_TYPE; policies: Policy[]; digest: { algo: 'sha256'; hex: string; }; }` | v2 adds a digest over the canonical policy list so edits made by hand are caught. |
 | `RateDenial` | type | `{ code: 'signer-cooldown' \| 'signer-rate-limited'; message: string; }` |  |
 | `readSpendLog` | function | `(path: string): Promise<SpendLogRecord[]>` | Read every sealed record. |
-| `replacePolicy` | function | `(current: Policy, next: Policy, request: PolicyReplaceRequest, now?: Date \| undefined): Policy` | Return the next policy when the request is ready and both files still match the digests the receipts were issued for. |
-| `Signer` | type | `{ id: string; label?: string; }` |  |
+| `replacePolicy` | function | `(current: Policy, next: Policy, request: PolicyReplaceRequest, now?: Date \| undefined): Policy` | Return the next policy when the request is ready and both files still match the digests the receipts were issued for, and its approvers are the current policy's signers. |
+| `Signer` | type | `{ id: string; label?: string; publicKey?: string; }` |  |
+| `SignerKeyCode` | type | `'unknown-signer' \| 'signer-key-required' \| 'signer-key-mismatch'` |  |
+| `SignerKeyProblem` | type | `{ code: SignerKeyCode; message: string; }` |  |
 | `SignerLimitField` | type | `'cooldownSeconds' \| 'maxApprovals' \| 'windowSeconds'` |  |
 | `SignerRateLimit` | type | `{ cooldownSeconds?: number; maxApprovals?: number; windowSeconds?: number; }` | How often any one signer may approve. |
 | `signPolicySnapshot` | function | `(input: PolicySnapshotInput): PolicySnapshot` | Sign a frozen copy of `policy`. |
