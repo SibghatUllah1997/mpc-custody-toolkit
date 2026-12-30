@@ -9,6 +9,7 @@ import {
   APPROVAL_ID_BYTES,
   APPROVAL_TS_RE,
   RECEIPT_DIGEST_DOMAIN,
+  type ReceiptTerms,
 } from './types.js';
 
 export function assert(condition: unknown, message: string): asserts condition {
@@ -50,18 +51,29 @@ export function normalizeDigestHex(value: string | Uint8Array): string {
 }
 
 /**
- * Domain-separated 32-byte hash of one receipt: request id, signer id, and
- * the payload digest. A receipt for one item cannot be replayed onto another.
+ * Domain-separated 32-byte hash of one receipt: the item's terms, the signer
+ * id, and the signing time. The terms hold the threshold, the approver keys,
+ * the deadline, and the delay, so a receipt counts only for the exact item the
+ * approver saw.
  */
-export function receiptDigest(input: { requestId: string; signerId: string; digest: string }): Uint8Array {
-  assert(typeof input.requestId === 'string' && input.requestId.length > 0, 'requestId is required');
-  assert(typeof input.signerId === 'string' && input.signerId.length > 0, 'signerId is required');
-  const digest = normalizeDigestHex(input.digest);
+export function receiptDigest(input: { terms: ReceiptTerms; signerId: string; createdAt: string }): Uint8Array {
+  const { terms, signerId, createdAt } = input;
+  assert(terms && typeof terms === 'object', 'receipt terms are required');
+  assert(typeof terms.id === 'string' && terms.id.length > 0, 'requestId is required');
+  assert(typeof signerId === 'string' && signerId.length > 0, 'signerId is required');
+  assert(typeof createdAt === 'string' && createdAt.length > 0, 'receipt createdAt is required');
   const payload = {
     domain: RECEIPT_DIGEST_DOMAIN,
-    requestId: input.requestId,
-    signerId: input.signerId,
-    digest,
+    signerId,
+    signedAt: createdAt,
+    requestId: terms.id,
+    createdAt: terms.createdAt,
+    // null, not missing: "no deadline" is a term the approver agreed to.
+    expiresAt: terms.expiresAt ?? null,
+    delaySeconds: terms.delaySeconds ?? null,
+    threshold: terms.threshold,
+    approvers: terms.approvers.map((a) => ({ id: a.id, publicKey: a.publicKey })),
+    digest: normalizeDigestHex(terms.digest),
   };
   return sha256(new TextEncoder().encode(stableStringify(payload)));
 }

@@ -20,7 +20,7 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 - Accidental misuse and common developer errors (handled via strict validation)
 - Corruption or truncation of backup, request, queue, or audit files (checksums, HMAC-SHA256 on shares, hash-chained audit lines)
 - Duplicate or malformed shares during reconstruction (validated and rejected)
-- Replay of an approver receipt onto a different request id or digest (domain-separated receipt hashes)
+- Replay of an approver receipt onto a different request, or an edit to the threshold, approvers, deadline, or delay after someone has signed (receipts sign every term of the item)
 - A signature file bound to the wrong request id, digest, or public key (air-gap verify fails closed)
 - One malicious FROST signer: it cannot sign alone, and a bad signature share is caught at aggregation with its sender named
 

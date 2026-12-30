@@ -1,3 +1,9 @@
+## 2026-12-30
+
+- Approver receipts now sign the whole queue item: threshold, approver keys, deadline, delay, and the signing time, not just the request id and digest. Before, anyone who could edit `queue.json` could turn a 2-of-3 item with one receipt into a ready 1-of-3 item, or drop its delay or deadline, because the file checksum can be recomputed. Such an edit now makes the receipts fail and the file refuse to load.
+- The ready-delay is counted from the signed time of the k-th receipt. `readyAt` is no longer stored on the item, so it cannot be backdated; `queue-status` still prints it.
+- `approval-item` files move to version 2. Version 1 files load without their receipts, so approvers have to sign again. `Queue.receiptDigest` takes the item's terms and the signing time.
+
 ## 2026-12-29
 
 - Say clearly that the FROST crate is for learning only. The Zcash Foundation crates it uses are now in minimal maintenance and their authors advise planning a move to post-quantum schemes; `README.md`, `docs/FROST.md` and `THREAT_MODEL.md` explain what that means for this code.

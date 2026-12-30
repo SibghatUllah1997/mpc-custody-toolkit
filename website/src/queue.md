@@ -4,7 +4,13 @@ A local queue holds unsigned requests until **k distinct approvers** each attach
 
 ## Receipts
 
-Each receipt is an ECDSA signature over a domain-separated hash of `{ requestId, signerId, digest }`. The signer’s compressed public key must match the key listed on the item. Duplicate signers, unknown ids, and signatures from the wrong key are refused.
+Each receipt is an ECDSA signature over a domain-separated hash of the whole item and the signing time: request id, transaction digest, threshold, approver ids and keys, `createdAt`, `expiresAt`, and the delay. The signer’s compressed public key must match the key listed on the item. Duplicate signers, unknown ids, and signatures from the wrong key are refused.
+
+The checksum in the file only catches copy damage, since anyone who can edit the file can recompute it. The signatures are what protect the terms: lowering the threshold, dropping the delay, moving the deadline, or changing an approver after someone has signed makes that receipt fail, and the file no longer loads.
+
+The delay is counted from the signed time of the k-th receipt. That time is worked out from the receipts and never stored, so it cannot be moved by editing the file. An approver could sign with a wrong clock, but moving the start back takes k of them.
+
+Version 1 files signed only the request id and digest. They still load, without their receipts, so the approvers sign again.
 
 ## CLI
 

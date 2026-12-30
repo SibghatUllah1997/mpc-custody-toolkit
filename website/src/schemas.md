@@ -7,7 +7,7 @@ Every file this toolkit writes starts with `{ "type": ..., "version": ... }`. `s
 | `shamir-share` | 1, 2 | 2 | v2: mandatory MAC; optional `data.set` (split id, threshold, total) |
 | `policy-store` | 1, 2 | 2 | v2: SHA-256 `digest` over the policy list |
 | `audit-event` | 1 | 1 | JSONL line; checksum plus `prev` hash of the previous sealed event |
-| `approval-item` | 1 | 1 | Pending request plus signed approver receipts; optional `expiresAt`, `delaySeconds`, and `readyAt`; SHA-256 checksum |
+| `approval-item` | 1, 2 | 2 | Pending request plus approver receipts that sign every term of it; optional `expiresAt` and `delaySeconds`; SHA-256 checksum. v1 loads without its receipts |
 | `approval-queue` | 1 | 1 | JSON list of approval items with a checksum over item ids |
 | `airgap-sign-request` | 1, 2, 3 | 3 | v3: optional `policyDigest`; v2: optional `expiresAt`; older files upgrade in memory and do not invent a digest |
 | `airgap-sign-response` | 1 | 1 | Compact signature bound to a request id, digest, and public key |

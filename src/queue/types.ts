@@ -9,11 +9,11 @@ import type { Transaction } from '../tx/types.js';
 export const APPROVAL_QUEUE_TYPE = 'approval-queue' as const;
 export const APPROVAL_QUEUE_VERSION = 1 as const;
 export const APPROVAL_ITEM_TYPE = 'approval-item' as const;
-export const APPROVAL_ITEM_VERSION = 1 as const;
+export const APPROVAL_ITEM_VERSION = 2 as const;
 
 export const APPROVAL_ID_BYTES = 8;
 export const APPROVAL_CHECKSUM_HEX_LENGTH = 16;
-export const RECEIPT_DIGEST_DOMAIN = 'mpc-custody-toolkit/approver-receipt/v1';
+export const RECEIPT_DIGEST_DOMAIN = 'mpc-custody-toolkit/approver-receipt/v2';
 /** Shortest ready-delay: one second. */
 export const MIN_DELAY_SECONDS = 1;
 /** Longest ready-delay: thirty days. */
@@ -32,7 +32,22 @@ export type ApproverReceipt = {
   publicKey: string;
   /** Compact low-S ECDSA (r || s), 128 lowercase hex chars. */
   signature: string;
+  /** When the approver signed. Part of the signed hash. */
   createdAt: string;
+};
+
+/**
+ * The parts of an item an approver agrees to. All of them are signed, so none
+ * can change after the first receipt without every receipt failing.
+ */
+export type ReceiptTerms = {
+  id: string;
+  createdAt: string;
+  expiresAt?: string;
+  delaySeconds?: number;
+  threshold: number;
+  digest: string;
+  approvers: Approver[];
 };
 
 export type ApprovalItemData = {
@@ -42,8 +57,6 @@ export type ApprovalItemData = {
   expiresAt?: string;
   /** Whole seconds the item must sit after k receipts before it is ready. */
   delaySeconds?: number;
-  /** UTC instant when threshold was first met. Set when the k-th receipt is added. */
-  readyAt?: string;
   threshold: number;
   digest: string;
   tx?: Transaction;
@@ -69,8 +82,6 @@ export type ApprovalItemDraft = {
   expiresAt?: string;
   /** Whole seconds after k receipts before the item is ready. Omitted items have no delay. */
   delaySeconds?: number;
-  /** UTC instant when threshold was first met; set by addReceipt. */
-  readyAt?: string;
 };
 
 export type ApprovalQueue = {
@@ -95,6 +106,7 @@ export type QueueStatus = {
   expired: boolean;
   /** True when k receipts verify but the ready-delay has not elapsed. */
   delayPending: boolean;
+  /** Signed time of the receipt that met the threshold; only for items with a delay. */
   readyAt?: string;
   delayUntil?: string;
   reasons: QueueReason[];

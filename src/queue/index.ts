@@ -7,6 +7,7 @@ export type {
   ApproverReceipt,
   QueueReason,
   QueueStatus,
+  ReceiptTerms,
 } from './types.js';
 export {
   APPROVAL_CHECKSUM_HEX_LENGTH,

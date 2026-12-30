@@ -41,7 +41,7 @@ A limit may set `windowSeconds` and `maxWindowValue` together. Evaluation stays 
 
 ### Signed receipts
 
-String approval ids are enough for a demo. For a local pending queue, each listed signer attaches an ECDSA receipt over the request id and digest (`Queue.issueReceipt`). Pre-sign accepts `queueItem` and will not run policy until `threshold` distinct receipts verify. See [QUEUE.md](QUEUE.md).
+String approval ids are enough for a demo. For a local pending queue, each listed signer attaches an ECDSA receipt over the whole item (`Queue.issueReceipt`). Pre-sign accepts `queueItem` and will not run policy until `threshold` distinct receipts verify. See [QUEUE.md](QUEUE.md).
 
 ## Audit log
 

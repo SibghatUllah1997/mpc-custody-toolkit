@@ -1,7 +1,7 @@
 import { PUBLIC_KEY_COMPRESSED_BYTES, SIGNATURE_COMPACT_BYTES, signHash, verifyHash } from '../crypto/ecdsa.js';
 import { getPublicKeyCompressed } from '../crypto/secp256k1.js';
 import { isSignerId } from '../policy/validate.js';
-import { isExpired } from '../time/parse.js';
+import { formatUtcTimestamp, isExpired, parseUtcTimestamp } from '../time/parse.js';
 import { bytesToHex, hexToBytes } from '../utils/bytes.js';
 import { assert, normalizePublicKeyHex, receiptDigest, utcTimestamp } from './hash.js';
 import type { ApprovalItem, ApproverReceipt } from './types.js';
@@ -13,15 +13,11 @@ export function freezeReceipt(receipt: ApproverReceipt): ApproverReceipt {
   const signatureBytes =
     typeof receipt.signature === 'string' ? hexToBytes(receipt.signature, SIGNATURE_COMPACT_BYTES) : null;
   assert(signatureBytes !== null, 'signature must be a hex string');
-  assert(
-    typeof receipt.createdAt === 'string' && receipt.createdAt.length > 0,
-    'receipt createdAt must be a timestamp'
-  );
   return {
     signerId: receipt.signerId,
     publicKey,
     signature: bytesToHex(signatureBytes),
-    createdAt: receipt.createdAt,
+    createdAt: formatUtcTimestamp(parseUtcTimestamp(receipt.createdAt, 'createdAt')),
   };
 }
 
@@ -45,20 +41,21 @@ export function issueReceipt(
   assert(approver !== undefined, `unknown approver: ${signerId}`);
   const publicKey = getPublicKeyCompressed(privateKey);
   assert(bytesToHex(publicKey) === approver.publicKey, `private key does not match approver ${signerId}`);
-  const digest = receiptDigest({
-    requestId: item.data.id,
-    signerId,
-    digest: item.data.digest,
-  });
+  const createdAt = utcTimestamp(clock);
+  const digest = receiptDigest({ terms: item.data, signerId, createdAt });
   const signature = signHash(digest, privateKey);
   return freezeReceipt({
     signerId,
     publicKey: bytesToHex(publicKey),
     signature: bytesToHex(signature),
-    createdAt: utcTimestamp(clock),
+    createdAt,
   });
 }
 
+/**
+ * Check a receipt against the item as it stands now. Any edit to the item's
+ * terms after signing makes this throw.
+ */
 export function verifyReceipt(item: ApprovalItem, receipt: ApproverReceipt): void {
   const frozen = freezeReceipt(receipt);
   const approver = item.data.approvers.find((a) => a.id === frozen.signerId);
@@ -67,10 +64,13 @@ export function verifyReceipt(item: ApprovalItem, receipt: ApproverReceipt): voi
     frozen.publicKey === approver.publicKey,
     `receipt public key does not match approver ${frozen.signerId}`
   );
+  if (item.data.expiresAt !== undefined && isExpired(item.data.expiresAt, new Date(frozen.createdAt))) {
+    throw new Error(`receipt from ${frozen.signerId} was signed after expiresAt ${item.data.expiresAt}`);
+  }
   const digest = receiptDigest({
-    requestId: item.data.id,
+    terms: item.data,
     signerId: frozen.signerId,
-    digest: item.data.digest,
+    createdAt: frozen.createdAt,
   });
   const ok = verifyHash(
     digest,

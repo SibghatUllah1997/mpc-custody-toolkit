@@ -77,10 +77,6 @@ export function buildApprovalItem(draft: ApprovalItemDraft, receipts: ApproverRe
   assert(typeof createdAt === 'string' && APPROVAL_TS_RE.test(createdAt), 'createdAt must be an ISO-8601 UTC timestamp');
   const expiresAt = normalizeExpiresAt(draft.expiresAt);
   const delaySeconds = normalizeDelaySeconds(draft.delaySeconds);
-  const readyAt = normalizeReadyAt(draft.readyAt);
-  if (readyAt !== undefined) {
-    assert(delaySeconds !== undefined, 'readyAt requires delaySeconds');
-  }
 
   let digest: string;
   let tx: Transaction | undefined;
@@ -100,7 +96,6 @@ export function buildApprovalItem(draft: ApprovalItemDraft, receipts: ApproverRe
     createdAt,
     ...(expiresAt !== undefined ? { expiresAt } : {}),
     ...(delaySeconds !== undefined ? { delaySeconds } : {}),
-    ...(readyAt !== undefined ? { readyAt } : {}),
     threshold: draft.threshold,
     digest,
     ...(tx !== undefined ? { tx } : {}),
@@ -114,11 +109,6 @@ function normalizeExpiresAt(value: unknown): string | undefined {
   return formatUtcTimestamp(parseUtcTimestamp(value, 'expiresAt'));
 }
 
-function normalizeReadyAt(value: unknown): string | undefined {
-  if (value === undefined) return undefined;
-  return formatUtcTimestamp(parseUtcTimestamp(value, 'readyAt'));
-}
-
 function normalizeDelaySeconds(value: unknown): number | undefined {
   if (value === undefined) return undefined;
   assert(
@@ -130,17 +120,15 @@ function normalizeDelaySeconds(value: unknown): number | undefined {
   return value as number;
 }
 
-function delayUntilOf(item: ApprovalItem): string | undefined {
-  if (item.data.delaySeconds === undefined || item.data.readyAt === undefined) return undefined;
-  const readyMs = parseUtcTimestamp(item.data.readyAt, 'readyAt').getTime();
-  return formatUtcTimestamp(new Date(readyMs + item.data.delaySeconds * 1000));
-}
-
-function delayElapsed(item: ApprovalItem, now: Date): boolean {
-  if (item.data.delaySeconds === undefined) return true;
-  if (item.data.readyAt === undefined) return false;
-  const readyMs = parseUtcTimestamp(item.data.readyAt, 'readyAt').getTime();
-  return now.getTime() >= readyMs + item.data.delaySeconds * 1000;
+/**
+ * When the threshold was met: the signed time of the k-th receipt. It comes
+ * from the receipts and is never stored, so the delay cannot be moved by
+ * editing the file. Backdating it would take k approvers.
+ */
+function thresholdMetAt(item: ApprovalItem): string | undefined {
+  if (item.data.receipts.length < item.data.threshold) return undefined;
+  const signedAt = item.data.receipts.map((r) => r.createdAt).sort();
+  return signedAt[item.data.threshold - 1];
 }
 
 function validateData(data: ApprovalItemData): ApprovalItemData {
@@ -154,7 +142,6 @@ function validateData(data: ApprovalItemData): ApprovalItemData {
       createdAt: data.createdAt,
       expiresAt: data.expiresAt,
       delaySeconds: data.delaySeconds,
-      readyAt: data.readyAt,
     },
     data.receipts
   );
@@ -172,12 +159,32 @@ function seal(data: ApprovalItemData): ApprovalItem {
   return item;
 }
 
+/**
+ * v1 -> v2: v1 receipts signed only the request id and digest, so they say
+ * nothing about the threshold, approvers, deadline, or delay. They are dropped
+ * and the approvers sign again.
+ */
+function migrateItemV1(doc: Record<string, unknown>): Record<string, unknown> {
+  assert(isRecord(doc.data), 'missing data section');
+  const checksum = doc.checksum;
+  assert(
+    isRecord(checksum) &&
+      checksum.algo === 'sha256' &&
+      typeof checksum.hex === 'string' &&
+      checksum.hex.toLowerCase() === computeApprovalChecksumHex(doc.data),
+    'approval item checksum mismatch'
+  );
+  const data: Record<string, unknown> = { ...doc.data, receipts: [] };
+  delete data.readyAt;
+  return { ...doc, data, checksum: { algo: 'sha256', hex: computeApprovalChecksumHex(data) } };
+}
+
 export const APPROVAL_ITEM_SCHEMA: SchemaSpec = {
   type: APPROVAL_ITEM_TYPE,
   label: 'approval item',
   minVersion: 1,
   currentVersion: APPROVAL_ITEM_VERSION,
-  migrations: {},
+  migrations: { 1: migrateItemV1 },
 };
 
 export function encodeApprovalItem(draft: ApprovalItemDraft): string {
@@ -258,10 +265,6 @@ export function decodeApprovalItem(json: string): ApprovalItem {
     assert(typeof doc.data.delaySeconds === 'number', 'delaySeconds must be a number');
     data.delaySeconds = doc.data.delaySeconds;
   }
-  if (doc.data.readyAt !== undefined) {
-    assert(typeof doc.data.readyAt === 'string', 'readyAt must be an ISO-8601 UTC timestamp');
-    data.readyAt = doc.data.readyAt;
-  }
   const sealed = seal(data);
   assert(checksum.hex.toLowerCase() === sealed.checksum.hex, 'approval item checksum mismatch');
   return sealed;
@@ -280,8 +283,8 @@ function assertItemFresh(item: ApprovalItem, now: Date, action: string): void {
 export function dropExpiredReceipts(item: ApprovalItem, now: Date = new Date()): ApprovalItem {
   assert(item && typeof item === 'object' && item.data, 'approval item must be an object');
   if (item.data.expiresAt === undefined || !isExpired(item.data.expiresAt, now)) return item;
-  if (item.data.receipts.length === 0 && item.data.readyAt === undefined) return item;
-  return seal({ ...item.data, receipts: [], readyAt: undefined });
+  if (item.data.receipts.length === 0) return item;
+  return seal({ ...item.data, receipts: [] });
 }
 
 /**
@@ -297,20 +300,7 @@ export function addReceipt(item: ApprovalItem, receipt: ApproverReceipt, now: Da
     !item.data.receipts.some((r) => r.signerId === frozen.signerId),
     `duplicate receipt from ${frozen.signerId}`
   );
-  const receipts = [...item.data.receipts, frozen];
-  let readyAt = item.data.readyAt;
-  if (
-    item.data.delaySeconds !== undefined &&
-    readyAt === undefined &&
-    receipts.length >= item.data.threshold
-  ) {
-    readyAt = utcTimestamp(now);
-  }
-  return seal({
-    ...item.data,
-    receipts,
-    ...(readyAt !== undefined ? { readyAt } : { readyAt: undefined }),
-  });
+  return seal({ ...item.data, receipts: [...item.data.receipts, frozen] });
 }
 
 export function inspectApprovalItem(item: ApprovalItem, now: Date = new Date()): QueueStatus {
@@ -352,18 +342,20 @@ export function inspectApprovalItem(item: ApprovalItem, now: Date = new Date()):
       message: `need ${item.data.threshold} receipts, got ${receiptCount}`,
     });
   }
-  const delayUntil = delayUntilOf(item);
+  let readyAt: string | undefined;
+  let delayUntil: string | undefined;
   let delayPending = false;
-  if (needed === 0 && item.data.delaySeconds !== undefined) {
-    if (!delayElapsed(item, now)) {
+  if (item.data.delaySeconds !== undefined && needed === 0) {
+    readyAt = thresholdMetAt(item);
+  }
+  if (item.data.delaySeconds !== undefined && readyAt !== undefined) {
+    const until = parseUtcTimestamp(readyAt, 'readyAt').getTime() + item.data.delaySeconds * 1000;
+    delayUntil = formatUtcTimestamp(new Date(until));
+    if (now.getTime() < until) {
       delayPending = true;
-      const until = delayUntil ?? 'the delay deadline';
       reasons.push({
         code: 'delay-pending',
-        message:
-          item.data.readyAt === undefined
-            ? `item needs ${item.data.delaySeconds}s after the last required receipt, but readyAt is missing`
-            : `waiting until ${until} (${item.data.delaySeconds}s after readyAt ${item.data.readyAt})`,
+        message: `waiting until ${delayUntil} (${item.data.delaySeconds}s after readyAt ${readyAt})`,
       });
     }
   }
@@ -376,7 +368,7 @@ export function inspectApprovalItem(item: ApprovalItem, now: Date = new Date()):
     signerIds,
     expired: false,
     delayPending,
-    ...(item.data.readyAt !== undefined ? { readyAt: item.data.readyAt } : {}),
+    ...(readyAt !== undefined ? { readyAt } : {}),
     ...(delayUntil !== undefined ? { delayUntil } : {}),
     reasons,
   };

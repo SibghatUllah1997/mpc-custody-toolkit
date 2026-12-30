@@ -25,7 +25,7 @@ Everything below is reachable from the package root, e.g.
 | [Policy](#policy) | 118 |
 | [PreSign](#presign) | 9 |
 | [Prompt](#prompt) | 9 |
-| [Queue](#queue) | 39 |
+| [Queue](#queue) | 40 |
 | [Recovery](#recovery) | 16 |
 | [Release](#release) | 19 |
 | [Schema](#schema) | 10 |
@@ -560,13 +560,13 @@ Everything below is reachable from the package root, e.g.
 | `APPROVAL_ID_BYTES` | const | `8` |  |
 | `APPROVAL_ITEM_SCHEMA` | const | `SchemaSpec` |  |
 | `APPROVAL_ITEM_TYPE` | const | `'approval-item'` |  |
-| `APPROVAL_ITEM_VERSION` | const | `1` |  |
+| `APPROVAL_ITEM_VERSION` | const | `2` |  |
 | `APPROVAL_QUEUE_SCHEMA` | const | `SchemaSpec` |  |
 | `APPROVAL_QUEUE_TYPE` | const | `'approval-queue'` |  |
 | `APPROVAL_QUEUE_VERSION` | const | `1` |  |
 | `APPROVAL_TS_RE` | const | `RegExp` |  |
 | `ApprovalItem` | type | `{ version: typeof APPROVAL_ITEM_VERSION; type: typeof APPROVAL_ITEM_TYPE; data: ApprovalItemData; checksum: { algo: 'sha256'; hex: string; }; }` |  |
-| `ApprovalItemData` | type | `{ id: string; createdAt: string; expiresAt?: string; delaySeconds?: number; readyAt?: string; threshold: number; digest: string; tx?: Transaction; approvers: A…` |  |
+| `ApprovalItemData` | type | `{ id: string; createdAt: string; expiresAt?: string; delaySeconds?: number; threshold: number; digest: string; tx?: Transaction; approvers: Approver[]; receipt…` |  |
 | `ApprovalItemDraft` | type | `{ threshold: number; approvers: Array<{ id: string; publicKey: string \| Uint8Array; }>; tx?: Transaction; digest?: string \| Uint8Array; id?: string; createdAt?…` |  |
 | `ApprovalQueue` | type | `{ version: typeof APPROVAL_QUEUE_VERSION; type: typeof APPROVAL_QUEUE_TYPE; items: ApprovalItem[]; checksum: { algo: 'sha256'; hex: string; }; }` |  |
 | `approvedSignerIds` | function | `(item: ApprovalItem, now?: Date): string[]` |  |
@@ -590,10 +590,11 @@ Everything below is reachable from the package root, e.g.
 | `newApprovalId` | function | `(): string` |  |
 | `QueueReason` | type | `{ code: string; message: string; }` |  |
 | `QueueStatus` | type | `{ ready: boolean; id: string; threshold: number; receiptCount: number; needed: number; signerIds: string[]; expired: boolean; delayPending: boolean; readyAt?:…` |  |
-| `RECEIPT_DIGEST_DOMAIN` | const | `'mpc-custody-toolkit/approver-receipt/v1'` |  |
-| `receiptDigest` | function | `(input: { requestId: string; signerId: string; digest: string; }): Uint8Array<ArrayBufferLike>` | Domain-separated 32-byte hash of one receipt: request id, signer id, and the payload digest. |
+| `RECEIPT_DIGEST_DOMAIN` | const | `'mpc-custody-toolkit/approver-receipt/v2'` |  |
+| `receiptDigest` | function | `(input: { terms: ReceiptTerms; signerId: string; createdAt: string; }): Uint8Array<ArrayBufferLike>` | Domain-separated 32-byte hash of one receipt: the item's terms, the signer id, and the signing time. |
+| `ReceiptTerms` | type | `{ id: string; createdAt: string; expiresAt?: string; delaySeconds?: number; threshold: number; digest: string; approvers: Approver[]; }` | The parts of an item an approver agrees to. |
 | `utcTimestamp` | function | `(now?: Date): string` |  |
-| `verifyReceipt` | function | `(item: ApprovalItem, receipt: ApproverReceipt): void` |  |
+| `verifyReceipt` | function | `(item: ApprovalItem, receipt: ApproverReceipt): void` | Check a receipt against the item as it stands now. |
 
 ## Recovery
 
