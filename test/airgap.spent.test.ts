@@ -134,6 +134,25 @@ describe('append-only spent-request log', () => {
     });
   });
 
+  it('records one of two signers racing for the same request id', async () => {
+    await withDir(async (dir) => {
+      const path = join(dir, 'spent.jsonl');
+      const results = await Promise.allSettled([appendSpentRequest(path, draft()), appendSpentRequest(path, draft())]);
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(await readSpentLog(path)).toHaveLength(1);
+    });
+  });
+
+  it('does not use up the id when the step before recording fails', async () => {
+    await withDir(async (dir) => {
+      const path = join(dir, 'spent.jsonl');
+      const before = () => Promise.reject(new Error('no room left'));
+      await expect(appendSpentRequest(path, draft(), { before })).rejects.toThrow('no room left');
+      expect(await readSpentLog(path)).toEqual([]);
+      await appendSpentRequest(path, draft());
+    });
+  });
+
   it('refuses to read a file whose earlier line was edited', async () => {
     await withDir(async (dir) => {
       const path = join(dir, 'torn.jsonl');

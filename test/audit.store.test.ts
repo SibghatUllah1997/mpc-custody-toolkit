@@ -84,6 +84,14 @@ describe('append-only audit log files', () => {
     });
   });
 
+  it('keeps the chain whole when several writers append at once', async () => {
+    await withDir(async (dir) => {
+      const path = join(dir, 'busy.jsonl');
+      await Promise.all(Array.from({ length: 10 }, () => appendAuditEvent(path, allowDraft())));
+      expect((await readAuditLog(path)).map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    });
+  });
+
   it('rejects an empty path and a non-object draft', async () => {
     await expect(readAuditLog('')).rejects.toThrow(/path is required/);
     await expect(appendAuditEvent('', allowDraft())).rejects.toThrow(/path is required/);

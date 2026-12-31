@@ -3,7 +3,7 @@
  * signed. A leftover USB copy of the same request cannot be signed twice.
  */
 
-import { appendFile, readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { sha256 } from '@noble/hashes/sha256';
 import { DEFAULT_MAX_NDJSON_LINE_BYTES } from '../encoding/ndjson.js';
 import { InputError } from '../errors/input.js';
@@ -11,6 +11,7 @@ import { parseDocument, upgradeDocument, type SchemaSpec } from '../schema/versi
 import { formatUtcTimestamp, parseUtcTimestamp } from '../time/parse.js';
 import { bytesToHex, hexToBytes, normalizeHex } from '../utils/bytes.js';
 import { stableStringify } from '../utils/json.js';
+import { appendLogLine, withFileLock, type FileLockOptions } from '../utils/logfile.js';
 import { normalizePublicKey, normalizeRequestId } from './request.js';
 
 export const SPENT_REQUEST_TYPE = 'airgap-spent-request' as const;
@@ -181,21 +182,41 @@ export async function readSpentLog(path: string): Promise<SpentRequestRecord[]> 
   return records;
 }
 
+export type AppendSpentOptions = FileLockOptions & {
+  /**
+   * Runs after the duplicate check, while the log is still locked. When it
+   * throws, the request id is not recorded.
+   */
+  before?: () => Promise<void>;
+};
+
 /**
- * Append one sealed record with `O_APPEND`. Duplicate request ids are refused.
+ * Append one sealed record with `O_APPEND`. Duplicate request ids are
+ * refused. The check and the append happen under a file lock, so two
+ * processes cannot both record the same id.
  */
-export async function appendSpentRequest(path: string, draft: SpentRequestDraft): Promise<SpentRequestRecord> {
+export async function appendSpentRequest(
+  path: string,
+  draft: SpentRequestDraft,
+  opts?: AppendSpentOptions
+): Promise<SpentRequestRecord> {
   if (typeof path !== 'string' || path.length === 0) {
     throw new InputError('missing-value', 'spent-request log path is required', 'spent-log');
   }
   await assertRegularFile(path);
-  const existing = await readSpentLog(path);
   const record = seal(draft);
-  if (findSpentRequest(existing, record.id)) {
-    throw new InputError('duplicate', `request ${record.id} was already signed`, 'id');
-  }
   const line = JSON.stringify(record);
   assertLineBudget(line);
-  await appendFile(path, `${line}\n`, { encoding: 'utf8', flag: 'a' });
-  return record;
+  return withFileLock(
+    path,
+    async () => {
+      if (findSpentRequest(await readSpentLog(path), record.id)) {
+        throw new InputError('duplicate', `request ${record.id} was already signed`, 'id');
+      }
+      await opts?.before?.();
+      await appendLogLine(path, line);
+      return record;
+    },
+    opts
+  );
 }

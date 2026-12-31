@@ -8,7 +8,7 @@ Everything below is reachable from the package root, e.g.
 | Namespace | Exports |
 | --- | --- |
 | [Root exports](#root-exports) | 17 |
-| [Airgap](#airgap) | 41 |
+| [Airgap](#airgap) | 42 |
 | [Audit](#audit) | 27 |
 | [Bench](#bench) | 15 |
 | [Btc](#btc) | 27 |
@@ -80,7 +80,8 @@ Everything below is reachable from the package root, e.g.
 | `AirgapSignResponse` | type | `{ requestId: string; digest: string; publicKey: string; signature: string; }` | Signature carried back from the offline machine. |
 | `AirgapVerifyCode` | type | `'expired' \| 'request-id-mismatch' \| 'digest-mismatch' \| 'public-key-mismatch' \| 'bad-signature'` |  |
 | `AirgapVerifyReport` | type | `{ ok: boolean; requestId: string; digest: string; publicKey: string; codes: AirgapVerifyCode[]; }` |  |
-| `appendSpentRequest` | function | `(path: string, draft: SpentRequestDraft): Promise<SpentRequestRecord>` | Append one sealed record with `O_APPEND`. |
+| `AppendSpentOptions` | type | `FileLockOptions & { before?: () => Promise<void>; }` |  |
+| `appendSpentRequest` | function | `(path: string, draft: SpentRequestDraft, opts?: AppendSpentOptions \| undefined): Promise<SpentRequestRecord>` | Append one sealed record with `O_APPEND`. |
 | `assertPolicySnapshotBinding` | function | `(req: AirgapSignRequest, snapshotDigestHex?: string \| undefined): void` | A request that names a policy digest may only be signed against a snapshot with that same digest. |
 | `computeSpentChecksumHex` | function | `(record: Omit<SpentRequestRecord, 'checksum'>): string` |  |
 | `createSignRequest` | function | `(input: AirgapRequestInput): AirgapSignRequest` | Build an unsigned request on the online side. |
@@ -110,7 +111,7 @@ Everything below is reachable from the package root, e.g.
 
 | Name | Kind | Signature | Summary |
 | --- | --- | --- | --- |
-| `appendAuditEvent` | function | `(path: string, draft: AuditDraft): Promise<AuditEvent>` | Append one sealed event with `O_APPEND`. |
+| `appendAuditEvent` | function | `(path: string, draft: AuditDraft, opts?: FileLockOptions \| undefined): Promise<AuditEvent>` | Append one sealed event with `O_APPEND`. |
 | `AUDIT_CHECKSUM_HEX_LENGTH` | const | `16` | Compact checksum: first 8 bytes of SHA-256, as 16 hex chars. |
 | `AUDIT_EVENT_SCHEMA` | const | `SchemaSpec` |  |
 | `AUDIT_EVENT_TYPE` | const | `'audit-event'` | One line in the append-only audit log: a policy decision or a pre-sign outcome, with a hash pointer to the previous line. |

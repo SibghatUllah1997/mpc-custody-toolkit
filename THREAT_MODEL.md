@@ -45,7 +45,7 @@ This project is an educational toolkit focused on threshold/MPC custody concepts
 
 ## KDF, audit log, and air-gap notes
 - Encrypted share backups use Argon2id as documented in `docs/SHARE_FORMAT.md`. Decrypt caps reject oversized memory/time so a crafted file cannot exhaust the host. Version 1 scrypt envelopes still decrypt.
-- The audit log is append-only JSONL with a per-line checksum and a `prev` hash. It is a local record, not a remote attestation. A torn or edited line fails the chain check and is not extended.
+- The audit log is append-only JSONL with a per-line checksum and a `prev` hash. It is a local record, not a remote attestation. A torn or edited line fails the chain check and is not extended. Writers take turns through a `.lock` file beside each log; someone who deletes that file or the log is not stopped.
 - Air-gap files are described in `docs/AIRGAP.md`. Optional `expiresAt` is refused on sign and verify once the instant has passed. `--spent-log` records request ids this machine has signed; deleting a line lets that id be signed again. The online side verifies against its own copy of the request. Output files are never overwritten; signing keys are read from `--key-file` only.
 
 ## Operational Guidance

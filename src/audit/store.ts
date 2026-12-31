@@ -1,5 +1,6 @@
-import { appendFile, readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { DEFAULT_MAX_NDJSON_LINE_BYTES } from '../encoding/ndjson.js';
+import { appendLogLine, withFileLock, type FileLockOptions } from '../utils/logfile.js';
 import {
   auditRecordHash,
   decodeAuditEvent,
@@ -64,20 +65,32 @@ export async function lastAuditEvent(path: string): Promise<AuditEvent | undefin
 /**
  * Append one sealed event with `O_APPEND`. The file is never truncated.
  * A broken existing chain is refused so a torn log cannot be extended.
+ * The chain is read and extended under a file lock, so two processes cannot
+ * both write the same `seq`.
  */
-export async function appendAuditEvent(path: string, draft: AuditDraft): Promise<AuditEvent> {
+export async function appendAuditEvent(
+  path: string,
+  draft: AuditDraft,
+  opts?: FileLockOptions
+): Promise<AuditEvent> {
   assert(typeof path === 'string' && path.length > 0, 'audit log path is required');
   assert(draft && typeof draft === 'object', 'audit draft must be an object');
   await assertRegularFile(path);
-  const existing = await readAuditLog(path);
-  const prevEvent = existing[existing.length - 1];
-  const line = encodeAuditEvent({
-    ...draft,
-    seq: existing.length + 1,
-    prev: prevEvent ? auditRecordHash(prevEvent) : AUDIT_GENESIS_PREV,
-  });
-  assertLineBudget(line);
-  const event = decodeAuditEvent(line);
-  await appendFile(path, `${line}\n`, { encoding: 'utf8', flag: 'a' });
-  return event;
+  return withFileLock(
+    path,
+    async () => {
+      const existing = await readAuditLog(path);
+      const prevEvent = existing[existing.length - 1];
+      const line = encodeAuditEvent({
+        ...draft,
+        seq: existing.length + 1,
+        prev: prevEvent ? auditRecordHash(prevEvent) : AUDIT_GENESIS_PREV,
+      });
+      assertLineBudget(line);
+      const event = decodeAuditEvent(line);
+      await appendLogLine(path, line);
+      return event;
+    },
+    opts
+  );
 }

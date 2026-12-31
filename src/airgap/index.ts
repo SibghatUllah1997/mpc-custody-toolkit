@@ -32,7 +32,7 @@ export {
   verifyAirgapResponse,
 } from './response.js';
 export { describeAirgapRequest } from './prompt.js';
-export type { SpentRequestDraft, SpentRequestRecord } from './spent.js';
+export type { AppendSpentOptions, SpentRequestDraft, SpentRequestRecord } from './spent.js';
 export {
   MAX_SPENT_LINE_BYTES,
   SPENT_CHECKSUM_HEX_LENGTH,

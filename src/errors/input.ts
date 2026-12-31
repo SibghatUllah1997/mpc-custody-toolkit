@@ -16,6 +16,7 @@ export const INPUT_ERROR_CODES = [
   'weak-passphrase',
   'mismatch',
   'expired',
+  'locked',
 ] as const;
 
 export type InputErrorCode = (typeof INPUT_ERROR_CODES)[number];

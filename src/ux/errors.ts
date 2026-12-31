@@ -222,6 +222,10 @@ const HINTS: Array<{ test: RegExp; hint: string }> = [
     hint: 'Pass --value with the amount to test against the rolling window.',
   },
   {
+    test: /is locked by .*\.lock\)/,
+    hint: 'Try again. If the process named in the error is no longer running, it stopped halfway: look at the last line of the log, then delete the .lock file.',
+  },
+  {
     test: /doctor needs --shares/,
     hint: 'Pass --shares, --audit, --spent-log, and/or --queue with the files to inspect.',
   },
@@ -283,6 +287,7 @@ const CODE_HINTS: Record<InputErrorCode, string> = {
     'Use at least 12 characters mixing lowercase, uppercase, digits, and symbols. Avoid common words.',
   mismatch: 'Re-type the same passphrase for --password and --confirm-password.',
   expired: 'The deadline has passed; create a new request if you still need a signature.',
+  locked: 'Another process is using this file. Wait for it to finish and try again.',
 };
 
 function errorMeta(err: unknown): { code: string | null; field: string | null } {

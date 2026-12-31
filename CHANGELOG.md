@@ -1,3 +1,8 @@
+## 2026-12-31
+
+- The audit log and the spent-request log are read and extended under a lock file. Before, two `audit-append` runs at the same moment could write the same `seq`, and the log then failed its own chain check for good; two `airgap-sign --spent-log` runs could both sign one request. A lock that is still there after 5 seconds stops the command with `locked` and the process that holds it. It is never removed for you.
+- Log lines are flushed to disk before a command reports success. A log whose last line lost its newline is continued on a new line.
+
 ## 2026-12-30
 
 - Approver receipts now sign the whole queue item: threshold, approver keys, deadline, delay, and the signing time, not just the request id and digest. Before, anyone who could edit `queue.json` could turn a 2-of-3 item with one receipt into a ready 1-of-3 item, or drop its delay or deadline, because the file checksum can be recomputed. Such an edit now makes the receipts fail and the file refuse to load.

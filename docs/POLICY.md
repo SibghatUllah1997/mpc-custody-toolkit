@@ -48,6 +48,8 @@ String approval ids are enough for a demo. For a local pending queue, each liste
 
 Policy decisions and pre-sign outcomes can be appended as JSONL (`type: audit-event`) with a SHA-256 checksum and a `prev` hash of the previous line. `Audit.appendAuditEvent` / `recordPolicyDecision` / `recordPreSign` only open the file for append. `mpc-toolkit audit-append` and `audit-read` wrap the same store. A torn or hand-edited line fails the chain check and is not extended.
 
+The audit and spent-request logs are each read and extended while holding `<file>.lock`, so commands running at the same time take turns. A command that cannot get the lock in 5 seconds stops with `locked` and names the process that holds it. If that process crashed, look at the last line of the log and delete the `.lock` file by hand; the toolkit never does that for you. The lock is for processes on machines that share the folder. It does not protect two copies of the log.
+
 ## Store JSON (v2)
 
 ```json
