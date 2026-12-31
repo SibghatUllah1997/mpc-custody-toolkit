@@ -110,3 +110,4 @@ Focus: approvals that hold up when someone can edit the files. A checksum only c
 74. [x] Sign every term of a queue item in each receipt, and time the ready-delay from the receipts. (2026‑12‑30)
 75. [x] Take approver keys from the policy, not from the queue or replace file they are supposed to approve. (2026‑12‑30)
 76. [x] Check a spend and record it in one step, so two transfers cannot both use the same window. (2026‑12‑31)
+77. [x] Change the queue and policy files under a lock and replace them in one step, so two approvers cannot undo each other. (2026‑12‑31)

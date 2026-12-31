@@ -141,6 +141,8 @@ import {
   type WindowHeadroom,
 } from './policy/index.js';
 import { InputError } from './errors/input.js';
+import { withFileLock } from './utils/logfile.js';
+import { replaceFile } from './utils/replacefile.js';
 import { formatCliValue } from './ux/format.js';
 import { renderCliError } from './ux/errors.js';
 import { optionalFlagInt, optionalFlagString, parsePathList, requireFlagString } from './ux/flags.js';
@@ -1405,7 +1407,7 @@ export async function loadApprovalQueueFile(path: string): Promise<ApprovalItem[
 }
 
 export async function writeApprovalQueueFile(path: string, items: ApprovalItem[]): Promise<void> {
-  await writeFile(path, encodeApprovalQueue(items), { encoding: 'utf8' });
+  await replaceFile(path, encodeApprovalQueue(items));
 }
 
 function pickQueueItem(items: ApprovalItem[], id: string | undefined, command: string): ApprovalItem {
@@ -1443,12 +1445,21 @@ export async function runQueueCreate(
     delaySeconds = ms / 1000;
   }
   const item = decodeApprovalItem(encodeApprovalItem({ ...draft, expiresAt, delaySeconds }));
-  const items = await loadApprovalQueueFile(file);
-  if (items.some((existing) => existing.data.id === item.data.id)) {
-    throw new InputError('duplicate', `queue already has item ${item.data.id}`, 'id');
-  }
-  await writeApprovalQueueFile(file, [...items, item]);
-  return item;
+  return withFileLock(file, async () => {
+    const items = await loadApprovalQueueFile(file);
+    if (items.some((existing) => existing.data.id === item.data.id)) {
+      throw new InputError('duplicate', `queue already has item ${item.data.id}`, 'id');
+    }
+    await writeApprovalQueueFile(file, [...items, item]);
+    return item;
+  });
+}
+
+/** Take receipts off expired items. Returns the list and whether it changed. */
+function pruneExpiredReceipts(items: ApprovalItem[], now: Date): { items: ApprovalItem[]; changed: boolean } {
+  const pruned = items.map((item) => dropExpiredReceipts(item, now));
+  const changed = pruned.some((item, i) => item.data.receipts.length !== items[i].data.receipts.length);
+  return { items: pruned, changed };
 }
 
 export async function runQueueReceipt(
@@ -1456,20 +1467,17 @@ export async function runQueueReceipt(
   clock?: { now?: Date }
 ): Promise<ApprovalItem> {
   const now = clock?.now ?? new Date();
-  const items = await loadApprovalQueueFile(parsed.file);
-  const current = pickQueueItem(items, parsed.id, 'queue-receipt');
-  const pruned = dropExpiredReceipts(current, now);
-  let working = items;
-  if (pruned.data.receipts.length !== current.data.receipts.length) {
-    working = items.map((item) => (item.data.id === pruned.data.id ? pruned : item));
-    await writeApprovalQueueFile(parsed.file, working);
-  }
   const privateKey = hexToBytes(readSecretLine(await readFile(parsed.keyFile, 'utf8')).trim(), 32);
   try {
-    const next = addReceipt(pruned, issueReceipt(pruned, parsed.signer, privateKey, now), now);
-    const updated = working.map((item) => (item.data.id === next.data.id ? next : item));
-    await writeApprovalQueueFile(parsed.file, updated);
-    return next;
+    return await withFileLock(parsed.file, async () => {
+      const { items, changed } = pruneExpiredReceipts(await loadApprovalQueueFile(parsed.file), now);
+      if (changed) await writeApprovalQueueFile(parsed.file, items);
+      const current = pickQueueItem(items, parsed.id, 'queue-receipt');
+      const next = addReceipt(current, issueReceipt(current, parsed.signer, privateKey, now), now);
+      const updated = items.map((item) => (item.data.id === next.data.id ? next : item));
+      await writeApprovalQueueFile(parsed.file, updated);
+      return next;
+    });
   } finally {
     privateKey.fill(0);
   }
@@ -1483,15 +1491,16 @@ export async function runQueueStatus(
   items: QueueStatus[];
 }> {
   const now = clock?.now ?? new Date();
-  const items = await loadApprovalQueueFile(parsed.file);
-  let changed = false;
-  const pruned = items.map((item) => {
-    const next = dropExpiredReceipts(item, now);
-    if (next.data.receipts.length !== item.data.receipts.length) changed = true;
-    return next;
-  });
-  if (changed) await writeApprovalQueueFile(parsed.file, pruned);
-  const selected = parsed.id !== undefined ? [pickQueueItem(pruned, parsed.id, 'queue-status')] : pruned;
+  let { items, changed } = pruneExpiredReceipts(await loadApprovalQueueFile(parsed.file), now);
+  if (changed) {
+    // Read it again under the lock: an approver may have written since.
+    items = await withFileLock(parsed.file, async () => {
+      const fresh = pruneExpiredReceipts(await loadApprovalQueueFile(parsed.file), now);
+      if (fresh.changed) await writeApprovalQueueFile(parsed.file, fresh.items);
+      return fresh.items;
+    });
+  }
+  const selected = parsed.id !== undefined ? [pickQueueItem(items, parsed.id, 'queue-status')] : items;
   return { count: selected.length, items: selected.map((item) => inspectApprovalItem(item, now)) };
 }
 
@@ -1712,13 +1721,15 @@ export async function runPolicyReplaceReceipt(
   clock?: { now?: Date }
 ): Promise<{ request: PolicyReplaceRequest; status: PolicyReplaceStatus }> {
   const now = clock?.now ?? new Date();
-  const request = decodePolicyReplaceRequest(await readFile(parsed.request, 'utf8'));
   const privateKey = hexToBytes(readSecretLine(await readFile(parsed.keyFile, 'utf8')).trim(), 32);
   try {
-    const receipt = issuePolicyReplaceReceipt(request, parsed.signer, privateKey, now);
-    const next = addPolicyReplaceReceipt(request, receipt, now);
-    await writeFile(parsed.request, encodePolicyReplaceRequest(next) + '\n', { encoding: 'utf8' });
-    return { request: next, status: inspectPolicyReplace(next, now) };
+    return await withFileLock(parsed.request, async () => {
+      const request = decodePolicyReplaceRequest(await readFile(parsed.request, 'utf8'));
+      const receipt = issuePolicyReplaceReceipt(request, parsed.signer, privateKey, now);
+      const next = addPolicyReplaceReceipt(request, receipt, now);
+      await replaceFile(parsed.request, encodePolicyReplaceRequest(next) + '\n');
+      return { request: next, status: inspectPolicyReplace(next, now) };
+    });
   } finally {
     privateKey.fill(0);
   }
@@ -1729,12 +1740,16 @@ export async function runPolicyReplace(
   clock?: { now?: Date }
 ): Promise<{ ok: true; path: string; policyId: string; receiptCount: number; threshold: number }> {
   const now = clock?.now ?? new Date();
-  const current = loadPolicyJson(await readFile(parsed.current, 'utf8'));
   const next = loadPolicyJson(await readFile(parsed.next, 'utf8'));
   const request = decodePolicyReplaceRequest(await readFile(parsed.request, 'utf8'));
-  const replaced = replacePolicy(current, next, request, now);
   const dest = parsed.out ?? parsed.current;
-  await writeFile(dest, JSON.stringify(replaced, null, 2) + '\n', { encoding: 'utf8' });
+  // Two approved edits of the same policy: the second one must see the first.
+  const replaced = await withFileLock(parsed.current, async () => {
+    const current = loadPolicyJson(await readFile(parsed.current, 'utf8'));
+    const checked = replacePolicy(current, next, request, now);
+    await replaceFile(dest, JSON.stringify(checked, null, 2) + '\n');
+    return checked;
+  });
   const status = inspectPolicyReplace(request, now);
   return {
     ok: true,

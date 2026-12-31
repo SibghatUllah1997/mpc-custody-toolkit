@@ -1,5 +1,7 @@
 ## 2026-12-31
 
+- `queue-create`, `queue-receipt`, `policy-replace-receipt` and `policy-replace` change their file under the same kind of lock as the logs. Before, two approvers signing at the same moment could lose one of the receipts, and two approved edits of one policy could both be applied, the second silently undoing the first. The second edit is now refused because the policy it was approved against is gone.
+- These files are replaced in one step (written next to the old one, then renamed), so a crash in the middle no longer leaves half a policy or queue. Permissions and symlinks are kept.
 - `spend-reserve` checks a transfer against the rolling window and records it in one step. `Policy.reserveSpend` and `PreSign.reservePreSign` do the same from code. Before, a separate `spend-check` and `spend-record` let two transfers started together both use the last free room.
 - `airgap-sign --ledger <spends.jsonl>` checks the snapshot's rolling window and records what it signs. Before, an offline signer refused every transfer under a windowed policy because it had no way to see earlier spends. The prompt shows how much of the window is used.
 - `airgap-sign` checks for an existing output file before it asks or records anything, and checks the deadline again after the yes.

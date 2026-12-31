@@ -1,7 +1,8 @@
 /**
- * Helpers for the append-only log files. Each log is read, checked and then
- * extended, so two processes doing that at the same time could both act on
- * the same old content. `withFileLock` makes them take turns.
+ * Helpers for files that are read, checked and then changed: the append-only
+ * logs, the approval queue and the policy files. Two processes doing that at
+ * the same time could both act on the same old content. `withFileLock` makes
+ * them take turns.
  */
 
 import { randomBytes } from 'node:crypto';

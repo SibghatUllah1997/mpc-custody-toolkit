@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { readFileSync } from 'fs';
@@ -274,6 +274,31 @@ describe('queue CLI file roundtrip', () => {
       });
       const done = await runQueueStatus({ file }, { now: new Date('2026-11-24T08:15:00.000Z') });
       expect(done.items[0]).toMatchObject({ ready: true, delayPending: false });
+    });
+  });
+});
+
+describe('queue file with several writers', () => {
+  it('keeps every receipt when approvers sign at the same moment', async () => {
+    await withDir(async (dir) => {
+      const file = join(dir, 'queue.json');
+      const names = ['alice', 'bob', 'carol', 'dave'];
+      const approvers = names.map((id) => {
+        const keys = generateKeyPair();
+        writeFileSync(join(dir, `${id}.key`), bytesToHex(keys.privateKey));
+        return { id, publicKey: bytesToHex(keys.publicKey) };
+      });
+      const create = (id: string) => runQueueCreate({ file, threshold: 4, approvers, digest: '11'.repeat(32), id });
+      await Promise.all([create('aaaaaaaaaaaaaaaa'), create('bbbbbbbbbbbbbbbb')]);
+      await Promise.all(
+        names.map((signer) =>
+          runQueueReceipt({ file, signer, keyFile: join(dir, `${signer}.key`), id: 'aaaaaaaaaaaaaaaa' })
+        )
+      );
+      const { items } = await runQueueStatus({ file });
+      expect(items.map((i) => i.receiptCount).sort()).toEqual([0, 4]);
+      expect(items.filter((i) => i.ready)).toHaveLength(1);
+      expect(readdirSync(dir).filter((f) => !f.endsWith('.key'))).toEqual(['queue.json']);
     });
   });
 });

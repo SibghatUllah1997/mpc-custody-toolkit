@@ -87,4 +87,4 @@ This guards the replace step, not the disk. Someone who can overwrite the policy
 
 Before anyone signs, `policy-diff --current --next` prints what the edit would change: the threshold, signers added or removed, signer public keys, per-asset limits and allowlists, and signer rate limits. It reads the same two files and writes nothing; `--json` gives the structured list. `policy-replace-request` includes the same list as `changes` in its output, and warns when the policy id differs. Allowlists and denylists are compared as sets, so reordering an address list is not a change.
 
-Default `--threshold` is the current policy's threshold; it can be raised, not lowered. Receipts are stored on the request file itself.
+Default `--threshold` is the current policy's threshold; it can be raised, not lowered. Receipts are stored on the request file itself. Collecting a receipt and applying an edit each hold a lock on the file they change, so when two edits of one policy have both been approved, only the first is applied and the second has to be requested again.

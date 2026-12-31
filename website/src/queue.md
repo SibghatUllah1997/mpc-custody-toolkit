@@ -22,6 +22,8 @@ mpc-toolkit queue-status --file queue.json --json
 
 `queue-create` appends to an existing file (or creates it). Optional `--ttl 30s|15m|2h|7d` (max 30 days) or `--expires <utc>` stamps `expiresAt` on the item; pass only one of them. Optional `--delay 30s|15m|2h|7d` (max 30 days) is how long the item must sit after k receipts before it is ready. `queue-receipt` writes the updated item back; the key comes from `--key-file` only. `queue-status` reports `ready`, `receiptCount`, `needed`, and `delayPending`.
 
+Approvers can sign at the same time: each command holds `<file>.lock` while it reads and writes the queue, and the file is replaced in one step. What happens when a lock is left behind is in [POLICY.md](POLICY.md).
+
 Once `expiresAt` has passed, receipts no longer count: status is not ready, new receipts are refused, and `queue-status` / `queue-receipt` drop stored receipts from the file. Items without `expiresAt` never expire on their own. Items without `--delay` become ready as soon as k receipts verify.
 
 Pass a sealed item as `queueItem` to `PreSign.runPreSign`. Receipt signer ids become the approvals; a queue that is not ready (missing receipts, expired, or still in its delay) stops the pipeline at the approval stage. So does a receipt whose key is not the `publicKey` the policy lists for that signer: the item names its own approvers, so on its own it only shows that some keys signed. See [POLICY.md](POLICY.md).

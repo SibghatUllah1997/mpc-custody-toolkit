@@ -184,4 +184,36 @@ describe('policy-replace CLI', () => {
       );
     });
   });
+
+  it('keeps receipts signed at the same moment, and applies one of two approved edits', async () => {
+    await withDir(async (dir) => {
+      const people = ['alice', 'bob'].map((id) => {
+        const keys = generateKeyPair();
+        writeFileSync(join(dir, `${id}.key`), bytesToHex(keys.privateKey));
+        return { id, publicKey: bytesToHex(keys.publicKey) };
+      });
+      const currentFile = join(dir, 'vault.json');
+      writeFileSync(currentFile, JSON.stringify({ ...current, signers: people }));
+      const edits = await Promise.all(
+        ['40', '41'].map(async (maxValue) => {
+          const edit = { next: join(dir, `next-${maxValue}.json`), request: join(dir, `request-${maxValue}.json`) };
+          writeFileSync(edit.next, JSON.stringify({ ...next, signers: people, limits: [{ asset: 'ETH', maxValue }] }));
+          await runPolicyReplaceRequest({ current: currentFile, next: edit.next, out: edit.request });
+          await Promise.all(
+            people.map(({ id }) =>
+              runPolicyReplaceReceipt({ request: edit.request, signer: id, keyFile: join(dir, `${id}.key`) })
+            )
+          );
+          expect(decodePolicyReplaceRequest(readFileSync(edit.request, 'utf8')).data.receipts).toHaveLength(2);
+          return edit;
+        })
+      );
+      const results = await Promise.allSettled(edits.map((edit) => runPolicyReplace({ current: currentFile, ...edit })));
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+      expect(String(refused.reason)).toMatch(/current policy does not match the replace request digest/);
+      const winner = results[0].status === 'fulfilled' ? '40' : '41';
+      expect(JSON.parse(readFileSync(currentFile, 'utf8')).limits[0].maxValue).toBe(winner);
+    });
+  });
 });
