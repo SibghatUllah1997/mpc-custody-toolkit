@@ -14,7 +14,8 @@ mpc-toolkit airgap-request --pubkey <compressed-hex> \
 
 # offline
 mpc-toolkit airgap-sign --request req.json --key-file signer.key --out res.json \
-  --spent-log spent.jsonl --policy-snapshot snap.json --policy-pubkey <hex>
+  --spent-log spent.jsonl --policy-snapshot snap.json --policy-pubkey <hex> \
+  --ledger spends.jsonl
 
 # online again
 mpc-toolkit airgap-verify --request req.json --response res.json
@@ -47,13 +48,16 @@ Response (`airgap-sign-response`, version 1): `requestId`, `digest`, `publicKey`
 - Unknown fields are refused, so a file cannot carry content the offline screen does not show.
 - The offline side signs only with the key named in the request. The wrong key fails before anything is written.
 - `airgap-verify` trusts its own copy of the request, not the response. It reports `expired`, `request-id-mismatch`, `digest-mismatch`, `public-key-mismatch` or `bad-signature`, and exits 1 on any of them.
-- Output files are never overwritten. The key comes from `--key-file` only; `--key` on the command line is rejected so it does not end up in shell history.
+- Output files are never overwritten. `airgap-sign` checks that before it asks or records anything. The key comes from `--key-file` only; `--key` on the command line is rejected so it does not end up in shell history.
 - Without a terminal to ask on, `airgap-sign` needs `--yes`.
 - `airgap-sign --spent-log <file.jsonl>` appends the request id after a successful signature and refuses that id the next time. The log is local to the offline machine.
 - `airgap-sign --policy-snapshot <file> --policy-pubkey <hex>` (both or neither) checks a signed policy snapshot before signing. Transaction requests also need `--asset` on the original request so the spend cap and destination lists can be applied. If the request carries `policyDigest`, that snapshot's digest must match; a swapped snapshot is refused, and a bound request cannot be signed without the snapshot.
+- `airgap-sign --ledger <spends.jsonl>` is needed when the snapshot's limit has a rolling window. The prompt shows how much of the window is used. After the yes, the window is checked again and the transfer is recorded in one step, and only then is the response file written. If that last write fails, the amount still counts as spent. It is a separate file from `--spent-log`: one holds amounts, the other request ids.
+- The deadline is checked before the prompt and again after the yes.
 
 ## Limits
 
 - The checksum catches copy damage. It is not a MAC: anyone who can edit the file can recompute it. What protects you is reading the prompt on the offline screen before you say yes.
-- Without `--ttl` / `--expires` a request never expires on its own. Without `--spent-log` the same file can still be signed twice. The spent log is a local file, not a MAC; deleting a line lets that id be signed again.
+- Without `--ttl` / `--expires` a request never expires on its own. Without `--spent-log` the same file can still be signed twice. The spent log is a local file, not a MAC; deleting a line lets that id be signed again. The same goes for the ledger, and a wrong path starts an empty one, so look at the `Window` line in the prompt.
+- A `--digest` request carries no amount, so a snapshot's limits cannot be applied to it. With `--ledger` it is refused.
 - A request is a toolkit transaction digest, not a chain-native transaction. Wiring this up to a real chain needs that chain's own encoding.

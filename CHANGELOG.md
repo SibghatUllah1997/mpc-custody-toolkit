@@ -1,5 +1,10 @@
 ## 2026-12-31
 
+- `spend-reserve` checks a transfer against the rolling window and records it in one step. `Policy.reserveSpend` and `PreSign.reservePreSign` do the same from code. Before, a separate `spend-check` and `spend-record` let two transfers started together both use the last free room.
+- `airgap-sign --ledger <spends.jsonl>` checks the snapshot's rolling window and records what it signs. Before, an offline signer refused every transfer under a windowed policy because it had no way to see earlier spends. The prompt shows how much of the window is used.
+- `airgap-sign` checks for an existing output file before it asks or records anything, and checks the deadline again after the yes.
+- `spend-check` without `--file` now refuses a windowed limit with `spend-history-required`. It used to act as if nothing had been spent.
+- Spends older than 30 days are skipped when the log is read, so a log past 10,000 lines no longer gets every request refused.
 - The audit log and the spent-request log are read and extended under a lock file. Before, two `audit-append` runs at the same moment could write the same `seq`, and the log then failed its own chain check for good; two `airgap-sign --spent-log` runs could both sign one request. A lock that is still there after 5 seconds stops the command with `locked` and the process that holds it. It is never removed for you.
 - Log lines are flushed to disk before a command reports success. A log whose last line lost its newline is continued on a new line.
 

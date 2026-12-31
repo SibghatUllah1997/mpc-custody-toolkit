@@ -6,8 +6,10 @@ import {
   parseArgs,
   parseSpendCheckArgs,
   parseSpendRecordArgs,
+  parseSpendReserveArgs,
   runSpendCheck,
   runSpendRecord,
+  runSpendReserve,
 } from '../src/cli';
 import { InputError } from '../src/errors';
 import { explainError } from '../src/ux/errors';
@@ -104,6 +106,52 @@ describe('spend-record / spend-check file roundtrip', () => {
       );
       expect(over.allowed).toBe(false);
       expect(over.reasons[0].code).toBe('window-exceeded');
+    });
+  });
+});
+
+describe('spend-reserve', () => {
+  it('needs the log as well as the policy', () => {
+    const flags = ['--policy', 'p.json', '--file', 's.jsonl', '--asset', 'ETH', '--value', '10'];
+    expect(parseSpendReserveArgs(parseArgs(['spend-reserve', ...flags, '--to', 'bb22']))).toEqual({
+      policy: 'p.json',
+      file: 's.jsonl',
+      asset: 'ETH',
+      value: '10',
+      to: 'bb22',
+    });
+    for (const name of ['policy', 'file', 'asset', 'value']) {
+      const i = flags.indexOf(`--${name}`);
+      const rest = [...flags.slice(0, i), ...flags.slice(i + 2)];
+      expectCode(
+        () => parseSpendReserveArgs(parseArgs(['spend-reserve', ...rest])),
+        'missing-value',
+        new RegExp(`requires --${name}`)
+      );
+    }
+  });
+
+  it('checks and records in one call', async () => {
+    await withDir(async (dir) => {
+      const file = join(dir, 'spends.jsonl');
+      const policyFile = join(dir, 'policy.json');
+      writeFileSync(policyFile, JSON.stringify(policy));
+      const now = new Date('2026-12-31T08:20:00.000Z');
+      const reserve = (value: string) => runSpendReserve({ policy: policyFile, file, asset: 'ETH', value }, { now });
+      expect(await reserve('70')).toMatchObject({ allowed: true, history: 0, record: { value: '70' } });
+      const over = await reserve('40');
+      expect(over).toMatchObject({ allowed: false, history: 1, reasons: [{ code: 'window-exceeded' }] });
+      expect(over.record).toBeUndefined();
+      expect(await reserve('30')).toMatchObject({ allowed: true, history: 1 });
+    });
+  });
+
+  it('spend-check without a log refuses a windowed limit instead of assuming nothing was spent', async () => {
+    await withDir(async (dir) => {
+      const policyFile = join(dir, 'policy.json');
+      writeFileSync(policyFile, JSON.stringify(policy));
+      const out = await runSpendCheck({ policy: policyFile, asset: 'ETH', value: '10' });
+      expect(out.reasons[0].code).toBe('spend-history-required');
     });
   });
 });

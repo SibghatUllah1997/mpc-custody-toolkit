@@ -222,6 +222,14 @@ const HINTS: Array<{ test: RegExp; hint: string }> = [
     hint: 'Pass --value with the amount to test against the rolling window.',
   },
   {
+    test: /spend-reserve requires --/,
+    hint: 'Pass --policy vault.json --file spends.jsonl --asset ETH --value 20. The spend is recorded only when the policy allows it.',
+  },
+  {
+    test: /has a spend window but no spend history/,
+    hint: 'Pass the spend log: --ledger spends.jsonl for airgap-sign, --file spends.jsonl for spend-check.',
+  },
+  {
     test: /is locked by .*\.lock\)/,
     hint: 'Try again. If the process named in the error is no longer running, it stopped halfway: look at the last line of the log, then delete the .lock file.',
   },

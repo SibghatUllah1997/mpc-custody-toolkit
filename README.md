@@ -43,6 +43,7 @@ npx mpc-toolkit recover-dry-run --files s1.json,s2.json --json
 npx mpc-toolkit rotate-shares --files s1.json,s2.json --threshold 3 --total 5 --out-dir next/ --json
 npx mpc-toolkit audit-append --file decisions.jsonl --kind policy-decision --outcome deny --codes limit-exceeded --json
 npx mpc-toolkit audit-read --file decisions.jsonl --json
+npx mpc-toolkit spend-reserve --policy vault.json --file spends.jsonl --asset ETH --value 40 --json
 npx mpc-toolkit spend-record --file spends.jsonl --asset ETH --value 40 --json
 npx mpc-toolkit spend-check --policy vault.json --asset ETH --value 20 --file spends.jsonl --json
 npx mpc-toolkit spend-status --policy vault.json --file spends.jsonl
@@ -111,7 +112,7 @@ export FROST_PASSPHRASE='a long passphrase'
 - Shamir secret sharing over the secp256k1 scalar field (k-of-n, n ≤ 8, unique x), with optional Feldman commitments so one share can be checked without combining
 - A foundation roundtrip check (`mpc-toolkit check`) that keygen, split, and combine still agree
 - A local policy engine: signers, thresholds, per-asset limits and destination lists, optional rolling spend windows, and an in-memory JSON store
-- A local JSONL spend ledger (`spend-record` / `spend-check`) used by those rolling windows, with `spend-status` to see what is left in each window
+- A local JSONL spend ledger used by those rolling windows (`spend-reserve` checks and records in one step), with `spend-status` to see what is left in each window
 - An append-only JSONL audit log of policy decisions and pre-sign outcomes (`mpc-toolkit audit-append` / `audit-read`)
 - Frozen Shamir reconstruction vectors and a chain-agnostic transaction object (`from`, `to`, `value`, `data`)
 - A pure transaction simulator (mock gas/fee estimate plus spend-limit check), see `docs/SIMULATION.md`

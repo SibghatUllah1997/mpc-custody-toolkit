@@ -22,8 +22,8 @@ Everything below is reachable from the package root, e.g.
 | [Hd](#hd) | 55 |
 | [Log](#log) | 11 |
 | [Passphrase](#passphrase) | 10 |
-| [Policy](#policy) | 122 |
-| [PreSign](#presign) | 9 |
+| [Policy](#policy) | 126 |
+| [PreSign](#presign) | 11 |
 | [Prompt](#prompt) | 9 |
 | [Queue](#queue) | 40 |
 | [Recovery](#recovery) | 16 |
@@ -407,7 +407,7 @@ Everything below is reachable from the package root, e.g.
 | --- | --- | --- | --- |
 | `addDecimalInteger` | function | `(a: string, b: string): string` | Canonical decimal string of `a + b`. |
 | `addPolicyReplaceReceipt` | function | `(request: PolicyReplaceRequest, receipt: ApproverReceipt, now?: Date \| undefined): PolicyReplaceRequest` |  |
-| `appendSpendEvent` | function | `(path: string, draft: SpendLogDraft): Promise<SpendLogRecord>` | Append one sealed record with `O_APPEND`. |
+| `appendSpendEvent` | function | `(path: string, draft: SpendLogDraft, opts?: FileLockOptions \| undefined): Promise<SpendLogRecord>` | Append one sealed record with `O_APPEND`. |
 | `ApprovalActivity` | type | `{ now: number; history: ApprovalEvent[]; }` |  |
 | `ApprovalEvent` | type | `{ signer: string; at: number; }` |  |
 | `buildPolicyReplaceRequest` | function | `(draft: PolicyReplaceDraft, receipts?: ApproverReceipt[]): PolicyReplaceRequest` |  |
@@ -500,7 +500,10 @@ Everything below is reachable from the package root, e.g.
 | `PolicyStoreSnapshotV2` | type | `{ version: 2; type: typeof POLICY_STORE_TYPE; policies: Policy[]; digest: { algo: 'sha256'; hex: string; }; }` | v2 adds a digest over the canonical policy list so edits made by hand are caught. |
 | `RateDenial` | type | `{ code: 'signer-cooldown' \| 'signer-rate-limited'; message: string; }` |  |
 | `readSpendLog` | function | `(path: string): Promise<SpendLogRecord[]>` | Read every sealed record. |
+| `recordSpendIf` | function | `<T>(path: string, spend: { asset: string; value: string; }, decide: (activity: SpendActivity, now: Date) => { allowed: boolean; result: T; }, opts?: RecordSpen…` | Read the log, let `decide` look at the recent spends, and record this one if it says yes, all under one lock. |
+| `RecordSpendOptions` | type | `FileLockOptions & { now?: Date; }` |  |
 | `replacePolicy` | function | `(current: Policy, next: Policy, request: PolicyReplaceRequest, now?: Date \| undefined): Policy` | Return the next policy when the request is ready and both files still match the digests the receipts were issued for, and its approvers are the current policy's signers. |
+| `reserveSpend` | function | `(path: string, policy: Policy, request: SpendRequest, opts?: RecordSpendOptions \| undefined): Promise<SpendReservation>` | Reserve `request` in the log at `path`. |
 | `Signer` | type | `{ id: string; label?: string; publicKey?: string; }` |  |
 | `SignerKeyCode` | type | `'unknown-signer' \| 'signer-key-required' \| 'signer-key-mismatch'` |  |
 | `SignerKeyProblem` | type | `{ code: SignerKeyCode; message: string; }` |  |
@@ -519,6 +522,7 @@ Everything below is reachable from the package root, e.g.
 | `SpendLogDraft` | type | `{ asset: string; value: string; at?: string; }` |  |
 | `SpendLogRecord` | type | `{ version: typeof SPEND_EVENT_VERSION; type: typeof SPEND_EVENT_TYPE; asset: string; value: string; at: string; checksum: { algo: 'sha256'; hex: string; }; }` |  |
 | `SpendRequest` | type | `{ asset: string; value: string; to?: string; }` |  |
+| `SpendReservation` | type | `{ decision: PolicyDecision; history: number; record?: SpendLogRecord; }` |  |
 | `validatePolicy` | function | `(policy: Policy): void` | Throws if `policy` is missing required fields or breaks uniqueness / range rules. |
 | `validateSignerRateLimit` | function | `(limit: unknown, label?: string): void` | Throws unless `limit` is a usable signer rate limit. |
 | `validateSpendWindow` | function | `(limit: SpendLimit, label: string): void` | Throws unless `windowSeconds` and `maxWindowValue` are both set and usable, or both omitted. |
@@ -539,6 +543,8 @@ Everything below is reachable from the package root, e.g.
 | `PreSignResult` | type | `{ ok: boolean; tx?: Transaction; policy?: PolicyDecision; simulation?: SimulationResult; queue?: QueueStatus; reasons: PreSignReason[]; }` |  |
 | `PreSignSigner` | type | `Signer` | Convenience re-export so callers can type approvals without importing policy. |
 | `PreSignStage` | type | `'transaction' \| 'approval' \| 'policy' \| 'simulation'` |  |
+| `ReservedPreSign` | type | `PreSignResult & { record?: SpendLogRecord; }` |  |
+| `reservePreSign` | function | `(path: string, input: Omit<PreSignInput, 'spend'>, opts?: FileLockOptions \| undefined): Promise<ReservedPreSign>` | `runPreSign` against the spend log at `path`, recording the transfer in the same step when every stage passes. |
 | `runPreSign` | function | `(input: PreSignInput): PreSignResult` | Validate a transfer, wait for k verified approver receipts when a queue item is attached, evaluate custody policy, and optionally run the mock simulator before any signing work. |
 | `StageStatus` | type | `'pass' \| 'fail' \| 'skipped'` |  |
 

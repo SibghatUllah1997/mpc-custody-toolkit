@@ -127,14 +127,17 @@ import {
   readSpendLog,
   policyApprovers,
   replacePolicy,
+  reserveSpend,
   signPolicySnapshot,
   spendActivityFromLog,
   windowHeadroom,
   type Policy,
+  type PolicyDecision,
   type PolicyDiff,
   type PolicyReplaceRequest,
   type PolicyReplaceStatus,
   type PolicySnapshot,
+  type SpendRequest,
   type WindowHeadroom,
 } from './policy/index.js';
 import { InputError } from './errors/input.js';
@@ -145,7 +148,8 @@ import { wantsJson } from './ux/output.js';
 import { wantsColor, type ColorMode } from './ux/color.js';
 import { parseLogLevel } from './log/levels.js';
 import { createLogger, type Logger } from './log/logger.js';
-import { writeFile, readFile } from 'fs/promises';
+import { readFile, stat, writeFile } from 'fs/promises';
+import { resolve } from 'path';
 import { formatBenchTable, runShamirBench, type ShamirBenchOptions } from './bench/index.js';
 import {
   CURRENT_RELEASE_TOPICS,
@@ -950,7 +954,8 @@ export async function runSpendCheck(
   const policy = loadPolicyJson(await readFile(parsed.policy, 'utf8'));
   const now = clock?.now ?? new Date();
   const records = parsed.file !== undefined ? await readSpendLog(parsed.file) : [];
-  const spend = spendActivityFromLog(records, now);
+  // Without a log the window cannot be checked, and the policy says so.
+  const spend = parsed.file !== undefined ? spendActivityFromLog(records, now) : undefined;
   const request = { asset: parsed.asset, value: parsed.value, to: parsed.to };
   const decision = evaluateSpendLimits(policy, request, spend);
   return {
@@ -958,6 +963,34 @@ export async function runSpendCheck(
     reasons: decision.reasons,
     matchedLimit: decision.matchedLimit,
     history: records.length,
+  };
+}
+
+export type SpendReserveArgs = { policy: string; file: string; asset: string; value: string; to?: string };
+
+export function parseSpendReserveArgs(args: ParsedArgs): SpendReserveArgs {
+  const parsed: SpendReserveArgs = {
+    policy: requireFlagString(args, 'policy', { message: 'spend-reserve requires --policy <file>' }),
+    file: requireFlagString(args, 'file', { message: 'spend-reserve requires --file <path>' }),
+    asset: requireFlagString(args, 'asset', { message: 'spend-reserve requires --asset <ticker>' }),
+    value: requireFlagString(args, 'value', { message: 'spend-reserve requires --value <n>' }),
+  };
+  const to = optionalFlagString(args, 'to');
+  if (to !== undefined) parsed.to = to;
+  return parsed;
+}
+
+/** `spend-check` and `spend-record` in one step: a refused spend is not recorded. */
+export async function runSpendReserve(parsed: SpendReserveArgs, clock?: { now?: Date }) {
+  const policy = loadPolicyJson(await readFile(parsed.policy, 'utf8'));
+  const request = { asset: parsed.asset, value: parsed.value, to: parsed.to };
+  const { decision, history, record } = await reserveSpend(parsed.file, policy, request, { now: clock?.now });
+  return {
+    allowed: decision.allowed,
+    reasons: decision.reasons,
+    matchedLimit: decision.matchedLimit,
+    history,
+    record,
   };
 }
 
@@ -1100,6 +1133,8 @@ export type AirgapSignArgs = {
   spentLog?: string;
   policySnapshot?: string;
   policyPubkey?: string;
+  /** Spend log that the snapshot's rolling windows are checked against. */
+  ledger?: string;
 };
 
 export function parseAirgapSignArgs(args: ParsedArgs): AirgapSignArgs {
@@ -1131,7 +1166,34 @@ export function parseAirgapSignArgs(args: ParsedArgs): AirgapSignArgs {
   }
   if (policySnapshot !== undefined) parsed.policySnapshot = policySnapshot;
   if (policyPubkey !== undefined) parsed.policyPubkey = policyPubkey;
+  const ledger = optionalFlagString(args, 'ledger');
+  if (ledger !== undefined) {
+    if (policySnapshot === undefined) {
+      throw new InputError('missing-value', 'airgap-sign --ledger needs --policy-snapshot and --policy-pubkey', 'ledger');
+    }
+    if (spentLog !== undefined && resolve(ledger) === resolve(spentLog)) {
+      throw new InputError('duplicate', '--ledger (amounts) and --spent-log (request ids) must be two files', 'ledger');
+    }
+    parsed.ledger = ledger;
+  }
   return parsed;
+}
+
+function assertSnapshotAllows(decision: PolicyDecision): void {
+  if (decision.allowed) return;
+  const first = decision.reasons[0];
+  throw new InputError('mismatch', first?.message ?? 'policy snapshot does not allow this transfer', 'policy-snapshot');
+}
+
+/** Refuse before anything is recorded; writing with `wx` would only fail after. */
+async function assertNoFile(path: string): Promise<void> {
+  try {
+    await stat(path);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  throw new InputError('duplicate', `${path} already exists and will not be overwritten`, 'out');
 }
 
 /**
@@ -1143,9 +1205,12 @@ export async function runAirgapSign(
   io?: { confirm?: PassphrasePrompt; show?: (text: string) => void; now?: Date }
 ) {
   const request = decodeSignRequest(await readFile(opts.request, 'utf8'));
+  await assertNoFile(opts.out);
   const now = io?.now ?? new Date();
   if (request.expiresAt !== undefined) assertNotExpired(request.expiresAt, now);
   let snapshot: PolicySnapshot | undefined;
+  let spend: SpendRequest | undefined;
+  let windowLine: string | undefined;
   if (opts.policySnapshot !== undefined && opts.policyPubkey !== undefined) {
     snapshot = decodePolicySnapshot(await readFile(opts.policySnapshot, 'utf8'), {
       publicKey: opts.policyPubkey,
@@ -1159,19 +1224,14 @@ export async function runAirgapSign(
           'asset'
         );
       }
-      const decision = evaluateSpendLimits(snapshot.policy, {
-        asset: request.asset,
-        value: request.tx.value,
-        to: request.tx.to,
-      });
-      if (!decision.allowed) {
-        const first = decision.reasons[0];
-        throw new InputError(
-          'mismatch',
-          first?.message ?? 'policy snapshot does not allow this transfer',
-          'policy-snapshot'
-        );
-      }
+      spend = { asset: request.asset, value: request.tx.value, to: request.tx.to };
+      const activity =
+        opts.ledger === undefined ? undefined : spendActivityFromLog(await readSpendLog(opts.ledger), now);
+      assertSnapshotAllows(evaluateSpendLimits(snapshot.policy, spend, activity));
+      const row = activity && windowHeadroom(snapshot.policy, activity).find((r) => r.asset === request.asset);
+      if (row) windowLine = `${row.used} of ${row.maxWindowValue} already used in ${row.windowSeconds}s`;
+    } else if (opts.ledger !== undefined) {
+      throw new InputError('invalid-type', 'a digest request has no amount to check against --ledger', 'ledger');
     }
   }
   assertPolicySnapshotBinding(request, snapshot?.digest);
@@ -1182,11 +1242,10 @@ export async function runAirgapSign(
     }
   }
   const prompt = describeAirgapRequest(request);
-  const shown =
-    snapshot === undefined
-      ? prompt.text
-      : `${prompt.text}\n  Policy       ${snapshot.policy.id} (${snapshot.policy.name})`;
-  (io?.show ?? ((t: string) => console.error(t)))(shown);
+  const shown = [prompt.text];
+  if (snapshot !== undefined) shown.push(`  Policy       ${snapshot.policy.id} (${snapshot.policy.name})`);
+  if (windowLine !== undefined) shown.push(`  Window       ${windowLine}`);
+  (io?.show ?? ((t: string) => console.error(t)))(shown.join('\n'));
   if (!opts.yes) {
     if (!io?.confirm) {
       throw new InputError('missing-value', 'airgap-sign needs --yes when it cannot ask on a terminal', 'yes');
@@ -1196,16 +1255,31 @@ export async function runAirgapSign(
       throw new InputError('mismatch', 'signing cancelled', 'yes');
     }
   }
+  // The prompt may have been open for a while: read the clock again, so an
+  // expired request is refused and the spend is logged when it happened.
+  const signedAt = io?.now ?? new Date();
   const privateKey = hexToBytes(readSecretLine(await readFile(opts.keyFile, 'utf8')).trim(), 32);
   try {
-    const response = signAirgapRequest(request, privateKey, { now, policyDigest: snapshot?.digest });
+    const response = signAirgapRequest(request, privateKey, { now: signedAt, policyDigest: snapshot?.digest });
+    // The signature leaves this function only after both logs are written.
+    const reserve = async () => {
+      if (opts.ledger === undefined || snapshot === undefined || spend === undefined) return;
+      const { decision } = await reserveSpend(opts.ledger, snapshot.policy, spend, { now: signedAt });
+      assertSnapshotAllows(decision);
+    };
     if (opts.spentLog) {
-      await appendSpentRequest(opts.spentLog, {
-        id: request.id,
-        digest: request.digest,
-        publicKey: request.publicKey,
-        signedAt: formatUtcTimestamp(now),
-      });
+      await appendSpentRequest(
+        opts.spentLog,
+        {
+          id: request.id,
+          digest: request.digest,
+          publicKey: request.publicKey,
+          signedAt: formatUtcTimestamp(signedAt),
+        },
+        { before: reserve }
+      );
+    } else {
+      await reserve();
     }
     await writeFile(opts.out, encodeSignResponse(response) + '\n', { encoding: 'utf8', flag: 'wx' });
     return { ok: true, path: opts.out, requestId: response.requestId, digest: response.digest, signature: response.signature };
@@ -1897,7 +1971,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit address-owned --xpub <xpub> --addresses <a,b,...> [--chain 0|1|both] [--start 0] [--limit 100] [--json]');
   console.error('  mpc-toolkit descriptor --xpub <xpub|zpub|ypub> [--kind p2pkh|p2sh-p2wpkh|p2wpkh|p2tr] [--chain 0|1] [--json]');
   console.error("  mpc-toolkit airgap-request --pubkey <hex> (--tx '<json>' | --from <hex> --to <hex> --value <n> [--data <hex>] | --digest <hex>) --out <file> [--asset <ticker>] [--note <text>] [--ttl 1h | --expires <utc>] [--policy-snapshot <file> | --policy-digest <hex>] [--json]");
-  console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex>] [--yes] [--json]');
+  console.error('  mpc-toolkit airgap-sign --request <file> --key-file <path> --out <file> [--spent-log <file.jsonl>] [--policy-snapshot <file> --policy-pubkey <hex> [--ledger <spends.jsonl>]] [--yes] [--json]');
   console.error('  mpc-toolkit airgap-verify --request <file> --response <file> [--json]');
   console.error("  mpc-toolkit queue-create --file <queue.json> --threshold <k> --approvers id:pubkey,... (--tx '<json>' | --from <hex> --to <hex> --value <n> | --digest <hex>) [--ttl 1h | --expires <utc>] [--delay 15m] [--json]");
   console.error('  mpc-toolkit queue-receipt --file <queue.json> --signer <id> --key-file <path> [--id <hex>] [--json]');
@@ -1918,6 +1992,7 @@ function printUsage(): void {
   console.error('  mpc-toolkit audit-read --file <log.jsonl> [--json]');
   console.error('  mpc-toolkit spend-record --file <spends.jsonl> --asset <ticker> --value <n> [--at <utc>] [--json]');
   console.error('  mpc-toolkit spend-check --policy <policy.json> --asset <ticker> --value <n> [--file <spends.jsonl>] [--to <hex>] [--json]');
+  console.error('  mpc-toolkit spend-reserve --policy <policy.json> --file <spends.jsonl> --asset <ticker> --value <n> [--to <hex>] [--json]');
   console.error('  mpc-toolkit doctor [--shares a.json,b.json] [--audit log.jsonl] [--spent-log spent.jsonl] [--queue queue.json] [--password <pwd>] [--json]');
   console.error('');
   console.error('Global flags: --json  --no-color  --log-level <error|warn|info|debug>  --help  --version');
@@ -2438,6 +2513,16 @@ async function main() {
     const out = await runSpendCheck(parsed);
     if (out.allowed) log.info(`spend-check allow ${parsed.asset} ${parsed.value}`);
     else log.error(`spend-check deny ${out.reasons.map((r) => r.code).join(', ')}`);
+    console.log(emitCliResult(out, args));
+    if (!out.allowed) process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === 'spend-reserve') {
+    const parsed = parseSpendReserveArgs(args);
+    const out = await runSpendReserve(parsed);
+    if (out.allowed) log.info(`spend-reserve allow ${parsed.asset} ${parsed.value}, recorded in ${parsed.file}`);
+    else log.error(`spend-reserve deny ${out.reasons.map((r) => r.code).join(', ')}, nothing recorded`);
     console.log(emitCliResult(out, args));
     if (!out.allowed) process.exitCode = 1;
     return;

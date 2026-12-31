@@ -67,14 +67,17 @@ export {
   encodeSpendEvent,
   MAX_SPEND_LINE_BYTES,
   readSpendLog,
+  recordSpendIf,
   spendActivityFromLog,
   SPEND_CHECKSUM_HEX_LENGTH,
   SPEND_EVENT_SCHEMA,
   SPEND_EVENT_TYPE,
   SPEND_EVENT_VERSION,
+  type RecordSpendOptions,
   type SpendLogDraft,
   type SpendLogRecord,
 } from './spendlog.js';
+export { reserveSpend, type SpendReservation } from './reserve.js';
 export { formatWindowHeadroom, windowHeadroom, type WindowHeadroom } from './headroom.js';
 export { evaluatePolicy, evaluateSpendLimits, matchingLimit, type SpendRequest } from './evaluate.js';
 export {

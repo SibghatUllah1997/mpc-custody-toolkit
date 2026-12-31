@@ -36,7 +36,9 @@ Evaluation stays pure: the caller passes recent approvals as `activity = { now, 
 
 A limit may set `windowSeconds` and `maxWindowValue` together. Evaluation stays pure: the caller passes recent spends as `spend = { now, history: [{ asset, value, at }] }` (Unix seconds), as the fourth argument to `evaluatePolicy`, the third to `evaluateSpendLimits`, or as `spend` on the pre-sign input. Only history for the requested asset counts. A windowed limit with no history is denied with `spend-history-required`. Events dated in the future count as recent.
 
-`MemorySpendLedger` records a transfer after it is allowed. For a file, `spend-record` appends a checksummed JSONL line (`type: spend-event`) and `spend-check` evaluates a policy against that log. Deleting a line lets that amount leave the window early; the log is a local record, not a MAC against a hostile operator.
+`spend-reserve --policy <file> --file <spends.jsonl> --asset <ticker> --value <n> [--to <hex>]` checks a transfer against the log and records it in the same step, under a lock on the file. Use it before signing: with a separate check and record, two transfers started together can both see the same free room. A refused spend exits 1 and is not recorded. A reserved one counts from that moment, even if the transfer is never signed; it leaves the window with time. In code this is `Policy.reserveSpend`, or `PreSign.reservePreSign` for the whole pre-sign pipeline.
+
+`spend-check` answers without recording, and `spend-record` appends a line (`type: spend-event`) without checking, for a transfer that was sent some other way. `spend-check` without `--file` refuses a windowed limit, because nothing says what was already spent. `MemorySpendLedger` is the in-memory version. Spends older than 30 days, the longest window, are skipped when the log is read. Deleting a line lets that amount leave the window early; the log is a local record, not a MAC against a hostile operator.
 
 `spend-status --policy <file> [--file <spends.jsonl>] [--asset <ticker>]` shows, for each asset whose limit has a rolling window, how much is used, how much is left, and when the oldest counted spend leaves the window. The left-over amount is the largest request that would still pass `spend-check`. A catch-all `*` window is reported once per asset found in the log. `--json` gives the same rows as data.
 
@@ -48,7 +50,7 @@ String approval ids are enough for a demo. For a local pending queue, each liste
 
 Policy decisions and pre-sign outcomes can be appended as JSONL (`type: audit-event`) with a SHA-256 checksum and a `prev` hash of the previous line. `Audit.appendAuditEvent` / `recordPolicyDecision` / `recordPreSign` only open the file for append. `mpc-toolkit audit-append` and `audit-read` wrap the same store. A torn or hand-edited line fails the chain check and is not extended.
 
-The audit and spent-request logs are each read and extended while holding `<file>.lock`, so commands running at the same time take turns. A command that cannot get the lock in 5 seconds stops with `locked` and names the process that holds it. If that process crashed, look at the last line of the log and delete the `.lock` file by hand; the toolkit never does that for you. The lock is for processes on machines that share the folder. It does not protect two copies of the log.
+The spend, audit and spent-request logs are each read and extended while holding `<file>.lock`, so commands running at the same time take turns. A command that cannot get the lock in 5 seconds stops with `locked` and names the process that holds it. If that process crashed, look at the last line of the log and delete the `.lock` file by hand; the toolkit never does that for you. The lock is for processes on machines that share the folder. It does not protect two copies of the log.
 
 ## Store JSON (v2)
 
@@ -69,7 +71,7 @@ Version 1 snapshots (no `digest`) still load and are upgraded in memory; the nex
 
 `policy-export` signs one policy with a dedicated key and writes a `policy-snapshot` file. The digest is SHA-256 over a domain-separated canonical body; the signature is compact low-S ECDSA. `policy-verify --snapshot --pubkey` checks that file against the trusted public key. Optional `--ttl` / `--expires` stamps `expiresAt`; once that instant has passed the snapshot is refused.
 
-Carry the snapshot to the offline machine and pass it to `airgap-sign --policy-snapshot --policy-pubkey`. The signer sees the policy id, the signature is checked, and a transaction request is also checked against the snapshot's spend cap and destination lists (`evaluateSpendLimits`). Approvals are not replayed on the offline side.
+Carry the snapshot to the offline machine and pass it to `airgap-sign --policy-snapshot --policy-pubkey`. The signer sees the policy id, the signature is checked, and a transaction request is also checked against the snapshot's spend cap and destination lists (`evaluateSpendLimits`). For a limit with a rolling window, add `--ledger spends.jsonl`: the transfer is checked against that log and recorded in it. Approvals are not replayed on the offline side.
 
 `airgap-request --policy-snapshot` (or `--policy-digest`) binds the request to that snapshot's digest. `airgap-sign` then refuses a different, even validly signed, snapshot.
 

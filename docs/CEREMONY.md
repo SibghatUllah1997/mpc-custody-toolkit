@@ -27,8 +27,8 @@ Educational walkthroughs only. Do not use this toolkit with real funds.
 
 1. Online: export a snapshot with `policy-export`, then `mpc-toolkit airgap-request --pubkey <hex> --tx '<json>' --ttl 1h --policy-snapshot snap.json --out req.json`
 2. Carry `req.json` and `snap.json` to the offline machine (USB or SD). Do not copy the key the other way.
-3. Offline: `mpc-toolkit airgap-sign --request req.json --key-file signer.key --out res.json --spent-log spent.jsonl --policy-snapshot snap.json --policy-pubkey <hex>` — read the prompt (including the expiry, policy digest, and policy id), then confirm. A snapshot whose digest does not match the request is refused.
-4. Carry only `res.json` back. Online: `mpc-toolkit airgap-verify --request req.json --response res.json`. Keep `spent.jsonl` on the offline machine.
+3. Offline: `mpc-toolkit airgap-sign --request req.json --key-file signer.key --out res.json --spent-log spent.jsonl --policy-snapshot snap.json --policy-pubkey <hex> --ledger spends.jsonl` — read the prompt (including the expiry, policy digest, policy id, and how much of the spend window is used), then confirm. A snapshot whose digest does not match the request is refused.
+4. Carry only `res.json` back. Online: `mpc-toolkit airgap-verify --request req.json --response res.json`. Keep `spent.jsonl` and `spends.jsonl` on the offline machine.
 
 ## 5. Record the decision
 

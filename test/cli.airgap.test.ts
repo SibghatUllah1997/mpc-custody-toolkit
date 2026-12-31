@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ import {
 import { AIRGAP_RESPONSE_TYPE, airgapChecksum } from '../src/airgap';
 import { generateKeyPair } from '../src/crypto/secp256k1';
 import { InputError } from '../src/errors';
-import type { Policy } from '../src/policy';
+import { readSpendLog, type Policy } from '../src/policy';
 import { renderCliError } from '../src/ux/errors';
 import { bytesToHex } from '../src/utils/bytes';
 
@@ -83,7 +83,7 @@ describe('airgap CLI flow', () => {
     await makeRequest(dir);
     await expect(makeRequest(dir)).rejects.toThrow(/EEXIST/);
     const sign = parseAirgapSignArgs(parseArgs(['airgap-sign', '--request', join(dir, 'req.json'), '--key-file', join(dir, 'signer.key'), '--out', join(dir, 'req.json'), '--yes']));
-    await expect(runAirgapSign(sign, { show: () => {} })).rejects.toThrow(/EEXIST/);
+    await expect(runAirgapSign(sign, { show: () => {} })).rejects.toThrow(/already exists/);
   });
 
   it('needs a yes, and stops on anything else', async () => {
@@ -571,4 +571,145 @@ describe('airgap-sign policy snapshot', () => {
     ).toThrow(/only one of --policy-snapshot or --policy-digest/);
   });
 
+});
+
+describe('airgap-sign with a rolling window', () => {
+  const at = new Date('2026-12-31T08:00:00.000Z');
+  const vault: Policy = {
+    id: 'vault-main',
+    name: 'Main vault',
+    signers: [{ id: 'alice' }, { id: 'bob' }],
+    threshold: 2,
+    limits: [{ asset: 'ETH', maxValue: '300', windowSeconds: 3600, maxWindowValue: '600' }],
+  };
+
+  async function setup() {
+    const dir = workdir();
+    const policyKeys = generateKeyPair();
+    const path = (name: string) => join(dir, name);
+    writeFileSync(path('policy.json'), JSON.stringify(vault));
+    writeFileSync(path('policy.key'), bytesToHex(policyKeys.privateKey));
+    await runPolicyExport(
+      parsePolicyExportArgs(
+        parseArgs(['policy-export', '--policy', path('policy.json'), '--key-file', path('policy.key'), '--out', path('snap.json')])
+      ),
+      { now: at }
+    );
+    const request = (name: string, ...extra: string[]) =>
+      runAirgapRequest(
+        parseAirgapRequestArgs(
+          parseArgs([
+            'airgap-request', '--pubkey', pub, '--from', 'aa11', '--to', 'bb22', '--value', '250', '--asset', 'ETH',
+            '--out', path(`${name}.req`), ...extra,
+          ])
+        ),
+        { now: at }
+      );
+    const sign = (name: string, extra: string[], io: Parameters<typeof runAirgapSign>[1] = {}) =>
+      runAirgapSign(
+        parseAirgapSignArgs(
+          parseArgs([
+            'airgap-sign', '--request', path(`${name}.req`), '--key-file', path('signer.key'), '--out', path(`${name}.res`),
+            '--policy-snapshot', path('snap.json'), '--policy-pubkey', bytesToHex(policyKeys.publicKey), ...extra,
+          ])
+        ),
+        { show: () => {}, now: at, ...io }
+      );
+    return { path, request, sign };
+  }
+
+  it('counts what it signs, shows the window, and stops at the cap', async () => {
+    const { path, request, sign } = await setup();
+    for (const name of ['a', 'b', 'c']) await request(name);
+    const ledger = ['--ledger', path('spends.jsonl'), '--spent-log', path('spent.jsonl'), '--yes'];
+    const shown: string[] = [];
+    await sign('a', ledger, { show: (t) => shown.push(t) });
+    await sign('b', ledger, { show: (t) => shown.push(t) });
+    expect(shown[0]).toContain('0 of 600 already used in 3600s');
+    expect(shown[1]).toContain('250 of 600 already used in 3600s');
+    await expectCode(sign('c', ledger), 'mismatch', /window total 750 exceeds max 600/);
+    expect(existsSync(path('c.res'))).toBe(false);
+    expect(await readSpendLog(path('spends.jsonl'))).toHaveLength(2);
+    expect(readFileSync(path('spent.jsonl'), 'utf8').trim().split('\n')).toHaveLength(2);
+    // An hour later the first two have left the window, and the request still works.
+    await sign('c', ledger, { now: new Date('2026-12-31T09:00:00.000Z') });
+    expect(existsSync(path('c.res'))).toBe(true);
+  });
+
+  it('checks the window again after the prompt, when another signer was faster', async () => {
+    const { path, request, sign } = await setup();
+    for (const name of ['a', 'b', 'c']) await request(name);
+    const ledger = ['--ledger', path('spends.jsonl'), '--spent-log', path('spent.jsonl')];
+    await sign('a', [...ledger, '--yes']);
+    const slow = sign('b', ledger, {
+      confirm: async () => {
+        await sign('c', [...ledger, '--yes']);
+        return 'y';
+      },
+    });
+    await expectCode(slow, 'mismatch', /window total 750 exceeds max 600/);
+    expect(existsSync(path('b.res'))).toBe(false);
+    expect(await readSpendLog(path('spends.jsonl'))).toHaveLength(2);
+    // The refused request was not signed, so its id is still free.
+    expect(readFileSync(path('spent.jsonl'), 'utf8').trim().split('\n')).toHaveLength(2);
+  });
+
+  it('refuses a windowed policy without a ledger, and says which flag to add', async () => {
+    const { request, sign } = await setup();
+    await request('a');
+    const err = await sign('a', ['--yes']).catch((e: unknown) => e);
+    expect((err as Error).message).toMatch(/no spend history/);
+    expect(renderCliError(err, { json: false })).toContain('--ledger spends.jsonl');
+  });
+
+  it('refuses a ledger it could not use', async () => {
+    const { path, sign } = await setup();
+    expect(() =>
+      parseAirgapSignArgs(
+        parseArgs(['airgap-sign', '--request', 'r', '--key-file', 'k', '--out', 'o', '--ledger', 'spends.jsonl'])
+      )
+    ).toThrow(/--ledger needs --policy-snapshot/);
+    const same = ['--ledger', 'log.jsonl', '--spent-log', './log.jsonl'];
+    expect(() =>
+      parseAirgapSignArgs(
+        parseArgs([
+          'airgap-sign', '--request', 'r', '--key-file', 'k', '--out', 'o', '--policy-snapshot', 's', '--policy-pubkey', 'p', ...same,
+        ])
+      )
+    ).toThrow(/must be two files/);
+    await runAirgapRequest(
+      parseAirgapRequestArgs(
+        parseArgs(['airgap-request', '--pubkey', pub, '--digest', 'ab'.repeat(32), '--out', path('raw.req')])
+      )
+    );
+    await expectCode(
+      sign('raw', ['--ledger', path('spends.jsonl'), '--yes']),
+      'invalid-type',
+      /digest request has no amount/
+    );
+  });
+
+  it('records nothing when the output file is already there', async () => {
+    const { path, request, sign } = await setup();
+    await request('a');
+    writeFileSync(path('a.res'), 'keep me');
+    const logs = ['--ledger', path('spends.jsonl'), '--spent-log', path('spent.jsonl'), '--yes'];
+    await expectCode(sign('a', logs), 'duplicate', /already exists/);
+    expect(readFileSync(path('a.res'), 'utf8')).toBe('keep me');
+    expect(existsSync(path('spends.jsonl'))).toBe(false);
+    expect(existsSync(path('spent.jsonl'))).toBe(false);
+  });
+
+  it('refuses a request that expired while the prompt was open', async () => {
+    const { path, request, sign } = await setup();
+    const soon = new Date(Date.now() + 1500).toISOString();
+    await request('a', '--expires', soon);
+    const logs = ['--ledger', path('spends.jsonl')];
+    const late = sign('a', logs, {
+      now: undefined,
+      confirm: () => new Promise((resolve) => setTimeout(() => resolve('y'), 1600)),
+    });
+    await expectCode(late, 'expired', /has passed/);
+    expect(existsSync(path('spends.jsonl'))).toBe(false);
+  });
 });

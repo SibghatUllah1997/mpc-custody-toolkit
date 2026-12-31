@@ -4,7 +4,7 @@
  * leave the window early, same as a local spent-request log.
  */
 
-import { appendFile, readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { sha256 } from '@noble/hashes/sha256';
 import { DEFAULT_MAX_NDJSON_LINE_BYTES } from '../encoding/ndjson.js';
 import { InputError } from '../errors/input.js';
@@ -12,9 +12,10 @@ import { parseDocument, upgradeDocument, type SchemaSpec } from '../schema/versi
 import { formatUtcTimestamp, parseUtcTimestamp } from '../time/parse.js';
 import { bytesToHex } from '../utils/bytes.js';
 import { stableStringify } from '../utils/json.js';
+import { appendLogLine, withFileLock, type FileLockOptions } from '../utils/logfile.js';
 import { parseDecimalInteger } from './amount.js';
 import { isAssetCode } from './validate.js';
-import type { SpendActivity, SpendEvent } from './window.js';
+import { MAX_WINDOW_SECONDS, type SpendActivity, type SpendEvent } from './window.js';
 
 export const SPEND_EVENT_TYPE = 'spend-event' as const;
 export const SPEND_EVENT_VERSION = 1 as const;
@@ -117,14 +118,21 @@ export function decodeSpendEvent(json: string): SpendLogRecord {
   return expected;
 }
 
-/** Convert sealed log records into the history `evaluatePolicy` expects. */
+/**
+ * Convert sealed log records into the history `evaluatePolicy` expects.
+ * Spends older than the longest window a policy can set are left out: they
+ * cannot count toward any limit, and an old log would otherwise grow past
+ * `MAX_SPEND_EVENTS` and get every request refused.
+ */
 export function spendActivityFromLog(records: readonly SpendLogRecord[], now: Date): SpendActivity {
-  const history: SpendEvent[] = records.map((record) => ({
-    asset: record.asset,
-    value: record.value,
-    at: Math.floor(parseUtcTimestamp(record.at, 'at').getTime() / 1000),
-  }));
-  return { now: Math.floor(now.getTime() / 1000), history };
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  const history: SpendEvent[] = [];
+  for (const record of records) {
+    const at = Math.floor(parseUtcTimestamp(record.at, 'at').getTime() / 1000);
+    if (nowSeconds - at >= MAX_WINDOW_SECONDS) continue;
+    history.push({ asset: record.asset, value: record.value, at });
+  }
+  return { now: nowSeconds, history };
 }
 
 function splitLines(text: string): string[] {
@@ -171,15 +179,61 @@ export async function readSpendLog(path: string): Promise<SpendLogRecord[]> {
   return records;
 }
 
-/** Append one sealed record with `O_APPEND`. The file is created if missing. */
-export async function appendSpendEvent(path: string, draft: SpendLogDraft): Promise<SpendLogRecord> {
+/**
+ * Append one sealed record with `O_APPEND`. The file is created if missing.
+ * This records without checking anything; to check a limit first, use
+ * `reserveSpend`.
+ */
+export async function appendSpendEvent(
+  path: string,
+  draft: SpendLogDraft,
+  opts?: FileLockOptions
+): Promise<SpendLogRecord> {
   if (typeof path !== 'string' || path.length === 0) {
     throw new InputError('missing-value', 'spend log path is required', 'file');
   }
   await assertRegularFile(path);
+  return withFileLock(path, () => appendSealed(path, draft), opts);
+}
+
+async function appendSealed(path: string, draft: SpendLogDraft): Promise<SpendLogRecord> {
   const record = seal(draft);
   const line = JSON.stringify(record);
   assertLineBudget(line);
-  await appendFile(path, `${line}\n`, { encoding: 'utf8', flag: 'a' });
+  await appendLogLine(path, line);
   return record;
+}
+
+export type RecordSpendOptions = FileLockOptions & {
+  /** Fixed clock. By default the time is read once the log is locked. */
+  now?: Date;
+};
+
+/**
+ * Read the log, let `decide` look at the recent spends, and record this one
+ * if it says yes, all under one lock. Two callers cannot both see the same
+ * free room in a window. Nothing is written when `decide` refuses or throws.
+ */
+export async function recordSpendIf<T>(
+  path: string,
+  spend: { asset: string; value: string },
+  decide: (activity: SpendActivity, now: Date) => { allowed: boolean; result: T },
+  opts?: RecordSpendOptions
+): Promise<{ result: T; history: number; record?: SpendLogRecord }> {
+  if (typeof path !== 'string' || path.length === 0) {
+    throw new InputError('missing-value', 'spend log path is required', 'file');
+  }
+  await assertRegularFile(path);
+  return withFileLock(
+    path,
+    async () => {
+      const records = await readSpendLog(path);
+      const now = opts?.now ?? new Date();
+      const { allowed, result } = decide(spendActivityFromLog(records, now), now);
+      if (!allowed) return { result, history: records.length };
+      const record = await appendSealed(path, { ...spend, at: formatUtcTimestamp(now) });
+      return { result, history: records.length, record };
+    },
+    opts
+  );
 }
